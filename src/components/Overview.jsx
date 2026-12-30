@@ -126,7 +126,6 @@ export default function Overview({ sessions, pmc, dailyLoad, today }) {
             <YAxis tick={{ fontSize: 11, fill: C.sub }} />
             <Tooltip contentStyle={tipStyle} />
             <ReferenceLine y={0} stroke={C.sub} strokeDasharray="3 3" />
-            <Bar dataKey="load" name="Tages-Load" fill={C.load} radius={[3, 3, 0, 0]} maxBarSize={16} />
             <Area className="glow" dataKey="ctl" name="Fitness (CTL)" stroke={C.fitness} strokeWidth={3} fill="url(#fitness-fill)" dot={false} />
             <Line dataKey="atl" name="Ermüdung (ATL)" stroke={C.fatigue} strokeWidth={2} dot={false} />
             <Line dataKey="tsb" name="Form (TSB)" stroke={C.form} strokeWidth={2} dot={false} />
@@ -136,7 +135,6 @@ export default function Overview({ sessions, pmc, dailyLoad, today }) {
           <Legend c={C.fitness} t="Fitness (CTL)" />
           <Legend c={C.fatigue} t="Ermüdung (ATL)" />
           <Legend c={C.form} t="Form (TSB)" />
-          <Legend c={C.load} t="Tages-Load" />
         </div>
       </Panel>
 
