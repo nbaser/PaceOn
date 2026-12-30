@@ -27,7 +27,7 @@ export function useIntervalsSync(onImported) {
       setProgress({ current: 0, total: 0 });
       try {
         const outcome = await runSync({ apiKey: key, state: loadSyncState(), full, isCancelled, onProgress: setProgress });
-        if (outcome.added > 0) await onImported();
+        if (outcome.added + outcome.updated > 0) await onImported();
         if (isCancelled()) return;
         setResult(outcome);
         if (!outcome.error) updateState({ lastSyncAt: startedAt, lastAttemptAt: startedAt });

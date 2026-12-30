@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { C, Panel, buttonStyle, inputStyle, primaryButtonStyle } from './ui';
-import { localDate } from '../sync/intervals';
+import { localDay } from '../metrics/utils';
 
 const labelStyle = { fontSize: 12.5, color: C.sub, marginBottom: 4, display: 'block', fontWeight: 600 };
 const fieldStyle = {
@@ -99,7 +99,7 @@ export default function IntervalsSync({ sync }) {
           id="intervals-start"
           type="date"
           required
-          max={localDate(new Date())}
+          max={localDay(new Date())}
           value={startDate}
           disabled={busy || Boolean(sync.progress)}
           onChange={changeStartDate}

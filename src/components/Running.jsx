@@ -1,5 +1,5 @@
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ComposedChart, Bar, ReferenceLine } from 'recharts';
-import { C, Stat, Panel, ZoneBar, ZoneLegend, tipStyle, shortDate, fmtPace, Empty } from './ui';
+import { C, Stat, Panel, ZoneBar, ZoneLegend, tipStyle, shortDate, fmtDateTime, fmtPace, Empty } from './ui';
 
 export default function Running({ sessions }) {
   const run = sessions.filter((s) => s.sport === 'running');
@@ -77,7 +77,7 @@ export default function Running({ sessions }) {
             <div key={i} style={{ marginBottom: 10 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, color: C.sub, marginBottom: 4 }}>
                 <span>
-                  {s.startTime?.slice(0, 16).replace('T', ' ')} · {s.distanceKm} km · Pace {fmtPace(s.paceMinKm)}/km
+                  {fmtDateTime(s.startTime)} · {s.distanceKm} km · Pace {fmtPace(s.paceMinKm)}/km
                 </span>
                 <span style={{ color: hard > 40 ? C.warn : C.sub, fontWeight: 600 }}>{Math.round(hard)}% in Z4–Z5</span>
               </div>

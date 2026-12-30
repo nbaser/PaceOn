@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { C, Panel, inputStyle, primaryButtonStyle } from './ui';
+import { C, Panel, buttonStyle, inputStyle, primaryButtonStyle } from './ui';
+import { estimateThresholdHr } from '../metrics/heartrate';
 
 const fieldStyle = { ...inputStyle, width: 100 };
 
@@ -10,20 +11,32 @@ export default function Settings({ athlete, onChange, onClose }) {
   const [maxHr, setMaxHr] = useState(athlete.maxHr);
   const [restHr, setRestHr] = useState(athlete.restHr);
 
+  // null = Schätzung aus der Max-HF
+  const [thresholdHr, setThresholdHr] = useState(athlete.thresholdHr);
+  const [error, setError] = useState(null);
+  const estimate = estimateThresholdHr(Number(maxHr) || athlete.maxHr);
+
   const save = () => {
-    onChange({
+    const next = {
       ...athlete,
       ftp: Number(ftp) || athlete.ftp,
       maxHr: Number(maxHr) || athlete.maxHr,
       restHr: Number(restHr) || athlete.restHr,
-    });
+      thresholdHr: thresholdHr == null ? null : Number(thresholdHr),
+    };
+    const threshold = next.thresholdHr ?? estimateThresholdHr(next.maxHr);
+    if (!(threshold > next.restHr && threshold < next.maxHr)) {
+      setError(`Nicht gespeichert: Die Schwellen-HF muss zwischen Ruhe-HF (${next.restHr}) und Max-HF (${next.maxHr}) liegen.`);
+      return;
+    }
+    onChange(next);
     onClose();
   };
 
   return (
     <Panel
       title="Athleten-Einstellungen"
-      note="FTP und HF-Werte fließen in alle Kennzahlen ein (IF, TSS, TRIMP, Zonen). Änderungen wirken sofort, ohne dass Dateien erneut importiert werden müssen."
+      note="FTP und HF-Werte fließen in alle Kennzahlen ein (IF, Belastung, Zonen). Änderungen wirken sofort, ohne dass Dateien erneut importiert werden müssen."
       right={
         <button onClick={onClose} style={{ background: 'none', border: 'none', color: C.sub, cursor: 'pointer', fontSize: 13 }}>
           Schließen
@@ -43,7 +56,33 @@ export default function Settings({ athlete, onChange, onClose }) {
           <label style={labelStyle}>Ruhe-HF (bpm)</label>
           <input style={fieldStyle} type="number" value={restHr} onChange={(e) => setRestHr(e.target.value)} />
         </div>
+        <div>
+          <label style={labelStyle} htmlFor="threshold-hr">
+            Schwellen-HF (bpm)
+          </label>
+          <input
+            id="threshold-hr"
+            style={fieldStyle}
+            type="number"
+            value={thresholdHr ?? estimate}
+            onChange={(e) => setThresholdHr(e.target.value)}
+          />
+          <div style={{ fontSize: 11.5, color: C.sub, marginTop: 6, maxWidth: 190 }}>
+            {thresholdHr == null ? (
+              'Schätzung: 90 % der Max-HF'
+            ) : (
+              <button type="button" onClick={() => setThresholdHr(null)} style={{ ...buttonStyle, padding: '4px 10px', fontSize: 11.5 }}>
+                Schätzung verwenden ({estimate})
+              </button>
+            )}
+          </div>
+        </div>
       </div>
+      {error && (
+        <div role="alert" style={{ color: C.warn, fontSize: 13, marginBottom: 12 }}>
+          {error}
+        </div>
+      )}
       <button onClick={save} style={primaryButtonStyle}>
         Speichern
       </button>

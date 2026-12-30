@@ -24,7 +24,8 @@ function halfEfficiency(records, metricKey) {
 
 /**
  * Aerobe Entkopplung: Einheit in zwei Hälften teilen, je Hälfte (Metrik/HF)
- * bilden, dann Decoupling% = (Eff_1 - Eff_2) / Eff_2 × 100.
+ * bilden, dann Decoupling% = (Eff_1 - Eff_2) / Eff_1 × 100 (übliche Definition,
+ * Bezug ist die erste Hälfte).
  * metricKey: 'power' (Rad) oder 'speedMs' (Lauf).
  */
 export function decoupling(records, metricKey) {
@@ -32,6 +33,6 @@ export function decoupling(records, metricKey) {
   const mid = Math.floor(records.length / 2);
   const e1 = halfEfficiency(records.slice(0, mid), metricKey);
   const e2 = halfEfficiency(records.slice(mid), metricKey);
-  if (e1 == null || e2 == null || e2 === 0) return null;
-  return Math.round(((e1 - e2) / e2) * 1000) / 10;
+  if (e1 == null || e2 == null || e1 === 0) return null;
+  return Math.round(((e1 - e2) / e1) * 1000) / 10;
 }

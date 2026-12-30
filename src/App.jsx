@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { C, activeGlow, buttonStyle } from './components/ui';
-import Upload from './components/Upload';
+import { C, activeGlow, buttonStyle, fmtDate } from './components/ui';
+import { UploadButton, UploadStatus } from './components/Upload';
+import { useFitUpload } from './components/useFitUpload';
 import Settings from './components/Settings';
 import IntervalsSync from './components/IntervalsSync';
 import SyncStatus from './components/SyncStatus';
@@ -8,14 +9,19 @@ import Overview from './components/Overview';
 import Cycling from './components/Cycling';
 import Running from './components/Running';
 import Brick from './components/Brick';
-import { getAllSessions } from './store/db';
+import Sessions from './components/Sessions';
+import Backup from './components/Backup';
+import { checkBackupReminder } from './store/backup';
+import { deleteSession, getAllSessions } from './store/db';
 import { useIntervalsSync } from './sync/useIntervalsSync';
-import { loadAthlete, saveAthlete } from './config/athlete';
+import { loadAthlete, sanitizeAthlete, saveAthlete } from './config/athlete';
 import { deriveSessions } from './metrics/deriveSession';
 import { computeDailyLoad, computePMC } from './metrics/load';
+import { localDay } from './metrics/utils';
 
 const TABS = [
   ['overview', 'Übersicht'],
+  ['sessions', 'Einheiten'],
   ['cycling', 'Rennrad'],
   ['running', 'Laufen'],
   ['brick', 'Brick'],
@@ -39,13 +45,32 @@ export default function App() {
   }, [reload]);
 
   const sync = useIntervalsSync(reload);
+  const upload = useFitUpload(reload);
 
   const sessions = useMemo(() => deriveSessions(rawSessions, athlete), [rawSessions, athlete]);
-  const pmc = useMemo(() => computePMC(computeDailyLoad(sessions)), [sessions]);
+  const today = localDay(new Date());
+  const dailyLoad = useMemo(() => computeDailyLoad(sessions), [sessions]);
+  const pmc = useMemo(() => computePMC(dailyLoad, today), [dailyLoad, today]);
+
+  const [backupInfo, setBackupInfo] = useState(null); // { due, lastBackupAt }
+  const hasSessions = rawSessions.length > 0;
+  useEffect(() => {
+    if (hasSessions) setBackupInfo(checkBackupReminder());
+  }, [hasSessions]);
 
   const updateAthlete = (next) => {
     setAthlete(next);
     saveAthlete(next);
+  };
+
+  const removeSession = async (id) => {
+    await deleteSession(id);
+    await reload();
+  };
+
+  const handleRestored = async (restoredAthlete) => {
+    if (restoredAthlete) updateAthlete(sanitizeAthlete(restoredAthlete));
+    await reload();
   };
 
   return (
@@ -57,24 +82,46 @@ export default function App() {
             <h1 style={{ margin: '2px 0 0', fontSize: 30, fontWeight: 800, letterSpacing: -0.5 }}>Athlete Dashboard</h1>
             <div style={{ fontSize: 13, color: C.sub, marginTop: 4 }}>
               {sessions.length
-                ? `${sessions.length} Einheiten · ${sessions[0].date} bis ${sessions[sessions.length - 1].date} · alle Daten lokal im Browser`
-                : 'Noch keine Daten – FIT-Dateien unten hochladen'}
+                ? `${sessions.length} Einheiten · ${fmtDate(sessions[0].date)} bis ${fmtDate(sessions[sessions.length - 1].date)} · alle Daten lokal im Browser`
+                : 'Noch keine Daten'}
             </div>
           </div>
-          <button
-            onClick={() => setShowSettings((v) => !v)}
-            style={buttonStyle}
-          >
-            ⚙ Einstellungen
-          </button>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            <UploadButton upload={upload} />
+            <button
+              onClick={() => setShowSettings((v) => !v)}
+              style={buttonStyle}
+            >
+              ⚙ Einstellungen
+            </button>
+          </div>
         </header>
 
-        <Upload onImported={reload} />
+        <UploadStatus status={upload.status} />
         <SyncStatus sync={sync} />
+        {hasSessions && backupInfo?.due && !showSettings && (
+          <div style={{ marginBottom: 18, fontSize: 12.5, color: C.sub }}>
+            {backupInfo.lastBackupAt ? 'Dein letztes Backup ist über 30 Tage alt.' : 'Du hast deine Daten noch nicht gesichert.'}{' '}
+            <button
+              type="button"
+              onClick={() => setShowSettings(true)}
+              style={{ background: 'none', border: 'none', padding: 0, color: C.accentText, fontSize: 12.5, cursor: 'pointer', textDecoration: 'underline' }}
+            >
+              Zur Datensicherung
+            </button>
+          </div>
+        )}
         {showSettings && (
           <>
-            <Settings athlete={athlete} onChange={updateAthlete} onClose={() => setShowSettings(false)} />
+            <Settings key={JSON.stringify(athlete)} athlete={athlete} onChange={updateAthlete} onClose={() => setShowSettings(false)} />
             <IntervalsSync sync={sync} />
+            <Backup
+              athlete={athlete}
+              sessionCount={sessions.length}
+              lastBackupAt={backupInfo?.lastBackupAt}
+              onBackup={() => setBackupInfo(checkBackupReminder())}
+              onRestored={handleRestored}
+            />
           </>
         )}
 
@@ -82,18 +129,18 @@ export default function App() {
           <div style={{ color: C.sub, padding: 40, textAlign: 'center' }}>Lade …</div>
         ) : (
           <>
-            <div style={{ display: 'flex', gap: 6, marginBottom: 22, background: C.panel, border: `1px solid ${C.line}`, padding: 5, borderRadius: 18, width: '100%' }}>
+            <div style={{ display: 'flex', gap: 2, marginBottom: 22, background: C.panel, border: `1px solid ${C.line}`, padding: 5, borderRadius: 18, width: '100%' }}>
               {TABS.map(([k, l]) => (
                 <button
                   key={k}
                   onClick={() => setTab(k)}
                   style={{
-                    flex: 1,
+                    flex: '1 1 auto',
                     border: 'none',
                     cursor: 'pointer',
-                    padding: '10px 8px',
+                    padding: '10px 4px',
                     borderRadius: 13,
-                    fontSize: 14,
+                    fontSize: 'clamp(11.5px, 3.3vw, 14px)',
                     fontWeight: 700,
                     background: 'transparent',
                     color: C.sub,
@@ -106,8 +153,11 @@ export default function App() {
               ))}
             </div>
 
-            {tab === 'overview' && <Overview sessions={sessions} pmc={pmc} />}
-            {tab === 'cycling' && <Cycling sessions={sessions} ftp={athlete.ftp} />}
+            {tab === 'overview' && <Overview sessions={sessions} pmc={pmc} dailyLoad={dailyLoad} today={today} />}
+            {tab === 'sessions' && <Sessions sessions={sessions} today={today} onDelete={removeSession} />}
+            {tab === 'cycling' && (
+              <Cycling sessions={sessions} ftp={athlete.ftp} today={today} onFtpChange={(ftp) => updateAthlete({ ...athlete, ftp })} />
+            )}
             {tab === 'running' && <Running sessions={sessions} />}
             {tab === 'brick' && <Brick sessions={sessions} />}
           </>
@@ -116,7 +166,7 @@ export default function App() {
         <footer style={{ marginTop: 30, fontSize: 11.5, color: C.sub, textAlign: 'center', lineHeight: 1.6 }}>
           FTP {athlete.ftp} W · Max-HF {athlete.maxHr} · Zonen wie Zepp-App
           <br />
-          Kennzahlen nach TrainingPeaks/Coggan-Standard, berechnet aus deinen FIT-Zeitreihen. Auswertung lokal im
+          Leistungswerte nach Coggan, Belastung ohne Leistungsmesser aus der Herzfrequenz (Banister). Auswertung lokal im
           Browser, kein eigener Server. Externe Aufrufe nur bei Verbindung mit Intervals.icu.
         </footer>
       </div>

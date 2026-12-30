@@ -3,6 +3,8 @@
 // gerade geprüft wird. Der Key gehört ausschließlich in den Authorization-
 // Header: nie in URLs, Logs, Fehlermeldungen oder Backups.
 
+import { localDay } from '../metrics/utils';
+
 const STORAGE_KEY = 'trainingsanalyse:intervals-key';
 const BASE_URL = 'https://intervals.icu/api/v1';
 const TIMEOUT_MS = 15000;
@@ -73,15 +75,10 @@ async function request(path, apiKey, read, timeoutMs = TIMEOUT_MS) {
   }
 }
 
-export function localDate(date) {
-  const pad = (n) => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
-
 /** Prüft den Key mit einem kleinen Lesezugriff; wirft bei Misserfolg IntervalsError. */
 export async function testConnection(apiKey) {
   // Athlet "0" steht für den Inhaber des Keys.
-  await listActivities(apiKey, localDate(new Date()));
+  await listActivities(apiKey, localDay(new Date()));
 }
 
 /** Aktivitäten ab `oldest` (JJJJ-MM-TT), neueste zuerst. */

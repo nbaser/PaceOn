@@ -7,8 +7,23 @@
  */
 export function trimp(durationMin, avgHr, restHr, maxHr) {
   if (!avgHr || !maxHr || maxHr <= restHr) return 0;
-  const hrr = (avgHr - restHr) / (maxHr - restHr);
+  const hrr = Math.max(0, (avgHr - restHr) / (maxHr - restHr));
   return durationMin * hrr * 0.64 * Math.exp(1.92 * hrr);
+}
+
+/** Geschätzte Schwellen-HF, solange der Athlet keinen eigenen Wert einträgt. */
+export function estimateThresholdHr(maxHr) {
+  return Math.round(maxHr * 0.9);
+}
+
+/**
+ * HF-basierte Belastung auf der TSS-Skala: TRIMP der Einheit im Verhältnis zu
+ * einer Stunde an der Schwellen-HF (= 100). null, wenn nicht berechenbar.
+ */
+export function hrTss(durationMin, avgHr, { restHr, maxHr, thresholdHr }) {
+  const reference = trimp(60, thresholdHr ?? estimateThresholdHr(maxHr), restHr, maxHr);
+  if (!avgHr || !durationMin || !reference) return null;
+  return Math.round((trimp(durationMin, avgHr, restHr, maxHr) / reference) * 100);
 }
 
 // Längere Lücken zwischen zwei Datenpunkten sind Pausen und zählen nicht voll.

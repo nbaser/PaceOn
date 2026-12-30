@@ -95,8 +95,34 @@ export function fmtPace(p) {
 
 export function shortDate(d) {
   if (!d) return '–';
-  return d.slice(5).replace('-', '.');
+  return `${d.slice(8, 10)}.${d.slice(5, 7)}.`;
 }
+
+/** JJJJ-MM-TT -> TT.MM.JJJJ */
+export function fmtDate(d) {
+  return d ? `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}` : '–';
+}
+
+export function fmtDateTime(iso) {
+  return `${new Date(iso).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })} Uhr`;
+}
+
+export function fmtDuration(min) {
+  const total = Math.round(min);
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')} h`;
+}
+
+const METHOD_LABELS = { TSS: 'aus Leistung', hrTSS: 'aus Herzfrequenz' };
+
+/** Belastung einer Einheit samt Berechnungsmethode. */
+export function fmtLoad({ loadValue, loadMethod }) {
+  if (loadValue == null) return 'keine Belastung berechenbar';
+  return `${loadValue} Punkte (${METHOD_LABELS[loadMethod]})`;
+}
+
+export const SPORT_COLORS = { cycling: C.cyc, running: C.run };
+const SPORT_LABELS = { cycling: 'Rad', running: 'Lauf', training: 'Training', swimming: 'Schwimmen', walking: 'Gehen', hiking: 'Wandern' };
+export const sportLabel = (sport) => SPORT_LABELS[sport] ?? 'Andere Sportart';
 
 const INFO_POPOVER_WIDTH = 200;
 
@@ -246,6 +272,34 @@ export function ZoneBar({ seconds, showLegend = true }) {
   );
 }
 
+/** Umschalter für wenige, sich ausschließende Optionen: [[wert, text], …] */
+export function Segmented({ label, options, value, onChange }) {
+  return (
+    <div role="group" aria-label={label} style={{ display: 'flex', gap: 2, padding: 3, background: C.field, border: `1px solid ${C.line}`, borderRadius: 12 }}>
+      {options.map(([key, text]) => (
+        <button
+          key={key}
+          type="button"
+          aria-pressed={key === value}
+          onClick={() => onChange(key)}
+          style={{
+            border: 'none',
+            borderRadius: 9,
+            padding: '6px 11px',
+            cursor: 'pointer',
+            fontSize: 12.5,
+            fontWeight: 600,
+            background: key === value ? 'rgba(155,107,255,0.4)' : 'transparent',
+            color: key === value ? C.ink : C.sub,
+          }}
+        >
+          {text}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /** Einmalige, geteilte Legende für eine Liste von ZoneBar-Zeilen (Zonenfarben ändern sich nicht pro Einheit). */
 export function ZoneLegend() {
   return (
@@ -276,7 +330,7 @@ export function MiniSport({ label, n, tss, hrs, km, color, info }) {
       </div>
       <div style={{ fontSize: 12.5, color: C.sub, lineHeight: 1.8 }}>
         <div>{n} Einheiten</div>
-        <div>{Math.round(tss)} TSS gesamt</div>
+        <div>{Math.round(tss)} Punkte gesamt</div>
         <div>
           {hrs.toFixed(1)} h · {km.toFixed(1)} km
         </div>

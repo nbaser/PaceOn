@@ -3,27 +3,29 @@ import {
   LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid,
   Tooltip, ResponsiveContainer, ReferenceLine, Cell, ComposedChart, Area, PieChart, Pie,
 } from 'recharts';
-import { C, Stat, Panel, Legend, MiniSport, tipStyle, shortDate, Empty } from './ui';
+import { C, Stat, Panel, Legend, MiniSport, tipStyle, shortDate, fmtLoad, Empty } from './ui';
+import PeriodOverview from './PeriodOverview';
 import { groupBricks } from '../metrics/brick';
+import { MIN_CTL_HISTORY_DAYS } from '../metrics/load';
 
 const DEFAULT_RANGE_DAYS = 10;
 const MIN_RANGE_DAYS = 7;
 const MAX_RANGE_DAYS = 180;
 
-export default function Overview({ sessions, pmc }) {
+export default function Overview({ sessions, pmc, dailyLoad, today }) {
   const [rangeDays, setRangeDays] = useState(DEFAULT_RANGE_DAYS);
 
   if (!sessions.length) {
-    return <Empty t="Noch keine Einheiten importiert. Lade FIT-Dateien über den Upload-Bereich hoch." />;
+    return <Empty t="Noch keine Einheiten importiert. Verbinde Intervals.icu in den Einstellungen oder ziehe FIT-Dateien ins Fenster." />;
   }
 
   const last = pmc[pmc.length - 1] || { ctl: 0, atl: 0, tsb: 0 };
   const totTss = sessions.reduce((a, s) => a + (s.loadValue || 0), 0);
   const totHrs = sessions.reduce((a, s) => a + s.durationMin, 0) / 60;
   const brickGroups = groupBricks(sessions);
-  const brickSourceFiles = new Set(brickGroups.flat().map((s) => s.sourceFile));
-  const cyc = sessions.filter((s) => s.sport === 'cycling' && !brickSourceFiles.has(s.sourceFile));
-  const run = sessions.filter((s) => s.sport === 'running' && !brickSourceFiles.has(s.sourceFile));
+  const inBrick = new Set(brickGroups.flat());
+  const cyc = sessions.filter((s) => s.sport === 'cycling' && !inBrick.has(s));
+  const run = sessions.filter((s) => s.sport === 'running' && !inBrick.has(s));
   const brick = {
     n: brickGroups.length,
     tss: brickGroups.reduce((a, g) => a + g.reduce((b, s) => b + (s.loadValue || 0), 0), 0),
@@ -57,7 +59,11 @@ export default function Overview({ sessions, pmc }) {
         <Stat
           label="Fitness (CTL)"
           value={last.ctl}
-          hint="42-Tage-Belastung – dein Formaufbau"
+          hint={
+            pmc.length < MIN_CTL_HISTORY_DAYS
+              ? `Noch nicht belastbar: erst ${pmc.length} von ${MIN_CTL_HISTORY_DAYS} Tagen Historie`
+              : '42-Tage-Belastung – dein Formaufbau'
+          }
           accent={C.fitness}
           hero
           info="Chronic Training Load – gleitender 42-Tage-Schnitt deiner Trainingsbelastung. Steigt stetig, wenn du dein aerobes Fundament ausbaust."
@@ -80,9 +86,9 @@ export default function Overview({ sessions, pmc }) {
         <Stat
           label="Gesamt-Load"
           value={Math.round(totTss)}
-          unit="TSS"
+          unit="Punkte"
           hint={`${sessions.length} Einheiten · ${totHrs.toFixed(1)} h`}
-          info="Summe aus TSS (Rad) und TRIMP (Lauf) über alle importierten Einheiten."
+          info="Summe über alle Einheiten. 100 Punkte entsprechen einer Stunde an der Schwelle – beim Rad aus der Leistung (TSS), bei Läufen und Fahrten ohne Leistungsmesser aus der Herzfrequenz (hrTSS)."
         />
       </div>
 
@@ -132,6 +138,8 @@ export default function Overview({ sessions, pmc }) {
         </div>
       </Panel>
 
+      <PeriodOverview sessions={sessions} dailyLoad={dailyLoad} today={today} />
+
       <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap' }}>
         <div style={{ flex: 1, minWidth: 280 }}>
           <Panel title="Sportart-Verteilung" note="Anzahl Einheiten der letzten 365 Tage, aufgeteilt auf Rad, Lauf und Brick.">
@@ -177,27 +185,28 @@ export default function Overview({ sessions, pmc }) {
                   hrs={brick.hrs}
                   km={brick.km}
                   color={C.brick}
-                  info="Koppel-Einheiten aus Rad + Lauf (aus derselben Datei), Rad- und Laufanteil zusammen gezählt."
+                  info="Koppel-Einheiten aus Rad + Lauf (Lauf beginnt höchstens 15 Minuten nach dem Rad), Rad- und Laufanteil zusammen gezählt."
                 />
               )}
             </div>
           </Panel>
         </div>
         <div style={{ flex: 1, minWidth: 280 }}>
-          <Panel title="Load pro Einheit" note="Trainingsbelastung (TSS bzw. TRIMP) je Session.">
+          <Panel title="Load pro Einheit" note="Trainingsbelastung je Einheit, 100 Punkte = eine Stunde an der Schwelle.">
             <ResponsiveContainer width="100%" height={150}>
               <BarChart
                 data={sessions.map((s) => ({
                   d: shortDate(s.date) + (s.sport === 'cycling' ? ' 🚲' : ' 🏃'),
                   tss: s.loadValue || 0,
                   sport: s.sport,
+                  text: fmtLoad(s),
                 }))}
                 margin={{ top: 4, right: 8, left: -22, bottom: 0 }}
               >
                 <CartesianGrid stroke={C.grid} vertical={false} />
                 <XAxis dataKey="d" tick={{ fontSize: 10, fill: C.sub }} />
                 <YAxis tick={{ fontSize: 11, fill: C.sub }} />
-                <Tooltip contentStyle={tipStyle} />
+                <Tooltip contentStyle={tipStyle} formatter={(_v, name, item) => [item.payload.text, name]} />
                 <Bar dataKey="tss" name="Load" radius={[4, 4, 0, 0]} maxBarSize={40}>
                   {sessions.map((s, i) => (
                     <Cell key={i} fill={s.sport === 'cycling' ? C.cyc : C.run} />

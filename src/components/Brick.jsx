@@ -1,5 +1,5 @@
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
-import { C, Stat, Panel, ZoneBar, tipStyle, shortDate, fmtPace, Empty } from './ui';
+import { C, Stat, Panel, ZoneBar, tipStyle, shortDate, fmtLoad, fmtPace, Empty } from './ui';
 import { groupBricks, transitionMinutes } from '../metrics/brick';
 
 function average(items, pick) {
@@ -9,17 +9,17 @@ function average(items, pick) {
 
 export default function Brick({ sessions }) {
   const bricks = groupBricks(sessions);
-  if (!bricks.length) return <Empty t="Keine Brick-Einheiten (Rad+Lauf aus einer Koppel-Datei) in diesem Bestand." />;
+  if (!bricks.length) return <Empty t="Keine Brick-Einheiten in diesem Bestand. Rad und Lauf gelten als Brick, wenn der Lauf höchstens 15 Minuten nach dem Rad beginnt." />;
 
   const totalDurationMin = bricks.reduce((sum, g) => sum + g.reduce((a, s) => a + s.durationMin, 0), 0);
   const totalDistanceKm = bricks.reduce((sum, g) => sum + g.reduce((a, s) => a + (s.distanceKm || 0), 0), 0);
-  const totalTss = bricks.reduce((sum, g) => sum + g.reduce((a, s) => a + (s.TSS || 0), 0), 0);
+  const totalLoad = bricks.reduce((sum, g) => sum + g.reduce((a, s) => a + (s.loadValue || 0), 0), 0);
 
-  const brickSourceFiles = new Set(bricks.flat().map((s) => s.sourceFile));
+  const inBrick = new Set(bricks.flat());
   const brickBikes = bricks.map((g) => g.find((s) => s.sport === 'cycling')).filter(Boolean);
   const brickRuns = bricks.map((g) => g.find((s) => s.sport === 'running')).filter(Boolean);
-  const pureCycling = sessions.filter((s) => s.sport === 'cycling' && s.hasPower !== false && !brickSourceFiles.has(s.sourceFile));
-  const pureRunning = sessions.filter((s) => s.sport === 'running' && !brickSourceFiles.has(s.sourceFile));
+  const pureCycling = sessions.filter((s) => s.sport === 'cycling' && s.hasPower !== false && !inBrick.has(s));
+  const pureRunning = sessions.filter((s) => s.sport === 'running' && !inBrick.has(s));
 
   const brickAvgPower = average(
     brickBikes.filter((s) => s.hasPower !== false),
@@ -43,7 +43,7 @@ export default function Brick({ sessions }) {
           label="Brick-Einheiten"
           value={bricks.length}
           accent={C.brick}
-          info="Anzahl erkannter Koppel-Einheiten (Rad direkt gefolgt von Lauf aus einer Datei)."
+          info="Anzahl erkannter Koppel-Einheiten (Lauf beginnt höchstens 15 Minuten nach dem Rad)."
         />
         <Stat
           label="Gesamtdauer"
@@ -58,11 +58,11 @@ export default function Brick({ sessions }) {
           info="Summierte Distanz aller Brick-Einheiten – Rad- und Laufanteil zusammen."
         />
         <Stat
-          label="Gesamt-TSS (Radanteil)"
-          value={Math.round(totalTss)}
-          hint="nur Rad-Segmente mit Leistungsdaten"
+          label="Gesamt-Belastung"
+          value={Math.round(totalLoad)}
+          unit="Punkte"
           accent={C.cyc}
-          info="Summierter TSS-Wert der Rad-Segmente aller Brick-Einheiten (nur wo Leistungsdaten vorliegen)."
+          info="Summierte Belastung von Rad- und Laufanteil aller Brick-Einheiten."
         />
         {fastest && (
           <Stat
@@ -127,9 +127,11 @@ export default function Brick({ sessions }) {
                     {bike.hasPower !== false && (
                       <>
                         <br />
-                        NP {bike.np} W · IF {bike.IF ?? '–'} · TSS {bike.TSS ?? '–'}
+                        NP {bike.np} W · IF {bike.IF ?? '–'}
                       </>
                     )}
+                    <br />
+                    {fmtLoad(bike)}
                   </div>
                   <div style={{ marginTop: 10 }}>
                     <ZoneBar seconds={(bike.hasPower !== false ? bike.pwZoneSeconds : bike.hrZoneSeconds) || [0, 0, 0, 0, 0]} />
@@ -142,7 +144,7 @@ export default function Brick({ sessions }) {
                   <div style={{ fontSize: 13, color: C.sub, lineHeight: 1.8 }}>
                     {run.durationMin} min · {run.distanceKm} km · Pace {fmtPace(run.paceMinKm)}/km
                     <br />
-                    TRIMP {run.trimp ?? '–'}
+                    {fmtLoad(run)}
                   </div>
                   <div style={{ marginTop: 10 }}>
                     <ZoneBar seconds={run.hrZoneSeconds || [0, 0, 0, 0, 0]} />

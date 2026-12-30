@@ -1,9 +1,17 @@
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ComposedChart, Bar, ReferenceLine } from 'recharts';
-import { C, Stat, Panel, ZoneBar, ZoneLegend, tipStyle, shortDate, Empty } from './ui';
+import FtpCheck from './FtpCheck';
+import { C, Stat, Panel, ZoneBar, ZoneLegend, tipStyle, shortDate, fmtDateTime, Empty } from './ui';
 
-export default function Cycling({ sessions, ftp }) {
+export default function Cycling({ sessions, ftp, today, onFtpChange }) {
   const cyc = sessions.filter((s) => s.sport === 'cycling' && s.hasPower !== false);
-  if (!cyc.length) return <Empty t="Keine Rad-Einheiten mit Leistungsdaten in diesem Bestand." />;
+  if (!cyc.length) {
+    return (
+      <>
+        <FtpCheck sessions={sessions} ftp={ftp} today={today} onApply={onFtpChange} />
+        <Empty t="Keine Rad-Einheiten mit Leistungsdaten in diesem Bestand. Fahrten ohne Leistungsmesser findest du unter „Einheiten“." />
+      </>
+    );
+  }
 
   const pcData = [5, 60, 300, 600, 1200].map((w) => {
     const row = { w: w < 60 ? `${w}s` : `${w / 60}min` };
@@ -23,7 +31,7 @@ export default function Cycling({ sessions, ftp }) {
           label="FTP (Basis)"
           value={ftp}
           unit="W"
-          hint="geschätzt – siehe Realitätscheck"
+          hint="siehe Realitätscheck"
           accent={C.cyc}
           info="Deine aktuell hinterlegte Functional Threshold Power. Basis für IF, TSS und die Power-Zonen. In den Einstellungen anpassbar."
         />
@@ -75,25 +83,18 @@ export default function Cycling({ sessions, ftp }) {
         )}
       </div>
 
-      {best20 > 0 && (
-        <Panel
-          title="FTP-Realitätscheck"
-          note={`Deine 20-Minuten-Bestleistung liegt bei ${best20} W. Die Faustformel FTP ≈ 95 % davon ergäbe rund ${Math.round(
-            best20 * 0.95
-          )} W. Dein IF liegt bei ${cyc.map((s) => s.IF ?? '–').join(' / ')} – Werte nahe 0,9 über 1,5–2,5 h sind für reine Grundlagenfahrten ungewöhnlich hoch. Das deutet darauf hin, dass deine echte FTP über der aktuell eingestellten liegt. Passe die FTP bei Bedarf in den Einstellungen an.`}
-        >
-          <ResponsiveContainer width="100%" height={220}>
-            <LineChart data={npData} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
-              <CartesianGrid stroke={C.grid} vertical={false} />
-              <XAxis dataKey="d" tick={{ fontSize: 11, fill: C.sub }} />
-              <YAxis tick={{ fontSize: 11, fill: C.sub }} />
-              <Tooltip contentStyle={tipStyle} formatter={(v) => [`${v} W`, 'NP']} />
-              <ReferenceLine y={ftp} stroke={C.amber} strokeDasharray="5 3" label={{ value: `FTP ${ftp} W`, position: 'insideTopRight', fill: C.amber, fontSize: 11 }} />
-              <Line type="monotone" className="glow" dataKey="np" name="NP" stroke={C.cyc} strokeWidth={2.5} dot={{ r: 4 }} />
-            </LineChart>
-          </ResponsiveContainer>
-        </Panel>
-      )}
+      <FtpCheck sessions={sessions} ftp={ftp} today={today} onApply={onFtpChange}>
+        <ResponsiveContainer width="100%" height={220}>
+          <LineChart data={npData} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
+            <CartesianGrid stroke={C.grid} vertical={false} />
+            <XAxis dataKey="d" tick={{ fontSize: 11, fill: C.sub }} />
+            <YAxis tick={{ fontSize: 11, fill: C.sub }} />
+            <Tooltip contentStyle={tipStyle} formatter={(v) => [`${v} W`, 'NP']} />
+            <ReferenceLine y={ftp} stroke={C.amber} strokeDasharray="5 3" label={{ value: `FTP ${ftp} W`, position: 'insideTopRight', fill: C.amber, fontSize: 11 }} />
+            <Line type="monotone" className="glow" dataKey="np" name="NP" stroke={C.cyc} strokeWidth={2.5} dot={{ r: 4 }} />
+          </LineChart>
+        </ResponsiveContainer>
+      </FtpCheck>
 
       <Panel
         title="Power-Zonen-Verteilung"
@@ -103,7 +104,7 @@ export default function Cycling({ sessions, ftp }) {
         {cyc.map((s, i) => (
           <div key={i} style={{ marginBottom: 10 }}>
             <div style={{ fontSize: 12.5, color: C.sub, marginBottom: 4 }}>
-              {s.startTime?.slice(0, 16).replace('T', ' ')} · {s.distanceKm} km
+              {fmtDateTime(s.startTime)} · {s.distanceKm} km
             </div>
             <ZoneBar seconds={s.pwZoneSeconds || [0, 0, 0, 0, 0]} showLegend={false} />
           </div>

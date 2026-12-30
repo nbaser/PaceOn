@@ -2,26 +2,34 @@
 // zu allen abgeleiteten Kennzahlen. Wird bei jeder FTP-/HF-Änderung neu ausgeführt
 // (die Rohdaten in der DB bleiben unverändert - nur die Ableitung ist dynamisch).
 
-import { mean, round1, round2 } from './utils';
+import { localDay, mean, round1, round2 } from './utils';
 import { normalizedPower, intensityFactor, tss, variabilityIndex, powerCurve, powerZonesForFtp, timeInZones } from './power';
-import { trimp, hrZoneSeconds } from './heartrate';
+import { hrTss, hrZoneSeconds } from './heartrate';
 import { efCycling, efRunning, decoupling } from './efficiency';
 import { paceMinPerKm, correctedCadence } from './running';
+
+/** Belastung einer Einheit; `method` ist 'TSS', 'hrTSS' oder null (nicht berechenbar). */
+function load(tssValue, hrTssValue) {
+  if (tssValue != null) return { loadValue: tssValue, loadMethod: 'TSS' };
+  if (hrTssValue != null) return { loadValue: hrTssValue, loadMethod: 'hrTSS' };
+  return { loadValue: null, loadMethod: null };
+}
 
 export function deriveSession(raw, athlete) {
   const durationMin = raw.durationSec / 60;
   const records = raw.records || [];
+  const hrLoad = hrTss(durationMin, raw.avgHr, athlete);
 
   const base = {
     id: raw.id,
     sourceFile: raw.sourceFile,
     sport: raw.sport,
     subSport: raw.subSport,
-    date: raw.date,
+    date: raw.startTime ? localDay(raw.startTime) : raw.date,
     startTime: raw.startTime,
     endTime: raw.endTime,
     durationMin: round1(durationMin),
-    distanceKm: round2(raw.distanceM / 1000),
+    distanceKm: round2((raw.distanceM || 0) / 1000),
     avgHr: raw.avgHr,
     maxHr: raw.maxHr,
     ascent: raw.ascent,
@@ -29,6 +37,7 @@ export function deriveSession(raw, athlete) {
     teAerobic: raw.teAerobic,
     teAnaerobic: raw.teAnaerobic,
     hrZoneSeconds: hrZoneSeconds(records, athlete.hrZones),
+    laps: raw.laps || [],
     records,
   };
 
@@ -36,7 +45,7 @@ export function deriveSession(raw, athlete) {
     const powerSeries = records.map((r) => r.power ?? 0);
     const hasPower = powerSeries.some((p) => p > 0);
     if (!hasPower) {
-      return { ...base, hasPower: false, loadValue: 0 };
+      return { ...base, hasPower: false, ...load(null, hrLoad) };
     }
     const np = Math.round(normalizedPower(powerSeries));
     const avgPower = raw.avgPowerRaw ?? Math.round(mean(powerSeries));
@@ -59,27 +68,27 @@ export function deriveSession(raw, athlete) {
       pwZoneSeconds: timeInZones(powerSeries, pwZones),
       ef: efCycling(np, raw.avgHr),
       decoupling: decoupling(records, 'power'),
-      loadValue: TSS ?? 0,
+      ...load(TSS, hrLoad),
     };
   }
 
   if (raw.sport === 'running') {
     const paceMinKm = paceMinPerKm(raw.distanceM, raw.durationSec);
-    const trimpVal = Math.round(trimp(durationMin, raw.avgHr, athlete.restHr, athlete.maxHr));
     const cadenceSpm = correctedCadence(raw.avgCadenceRaw);
     const avgSpeedMs = raw.durationSec ? raw.distanceM / raw.durationSec : null;
     return {
       ...base,
       paceMinKm,
-      trimp: trimpVal,
       cadenceSpm,
+      // Von der Uhr geschätzt; bis Import-Version 1 lag der Wert in avgPowerRaw.
+      avgEstimatedRunPower: raw.avgEstimatedRunPower ?? raw.avgPowerRaw ?? null,
       ef: efRunning(avgSpeedMs, raw.avgHr),
       decoupling: decoupling(records, 'speedMs'),
-      loadValue: trimpVal,
+      ...load(null, hrLoad),
     };
   }
 
-  return { ...base, loadValue: 0 };
+  return { ...base, ...load(null, hrLoad) };
 }
 
 export function deriveSessions(rawSessions, athlete) {

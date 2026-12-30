@@ -7,8 +7,9 @@ function formatTime(ms) {
   return `${isToday ? 'heute' : date.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' })}, ${time} Uhr`;
 }
 
-function describeResult({ added, skipped, failed }) {
+function describeResult({ added, updated, skipped, failed }) {
   const parts = [added === 0 ? 'keine neuen Einheiten' : `${added} neue Einheit${added === 1 ? '' : 'en'}`];
+  if (updated) parts.push(`${updated} aktualisiert`);
   if (skipped) parts.push(`${skipped} übersprungen (Sportart oder Format nicht unterstützt)`);
   if (failed) parts.push(`${failed} fehlgeschlagen, neuer Versuch beim nächsten Sync`);
   return parts.join(' · ');
@@ -26,7 +27,7 @@ export default function SyncStatus({ sync }) {
   } else {
     text = `Letzter Sync: ${lastSyncAt ? formatTime(lastSyncAt) : 'noch keiner'}`;
     if (error) {
-      if (result.added) text += ` · ${describeResult(result)}`;
+      if (result.added || result.updated) text += ` · ${describeResult(result)}`;
       text += error.code === 'network' ? ' · Intervals.icu gerade nicht erreichbar' : ` · ${error.message}`;
     } else if (result) text += ` · ${describeResult(result)}`;
   }

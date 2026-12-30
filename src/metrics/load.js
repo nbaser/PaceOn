@@ -1,6 +1,11 @@
 // Performance Management Chart: Tages-Load, CTL/ATL/TSB.
 
-/** Summiert loadValue (TSS bzw. TRIMP) pro Kalendertag über alle Sessions. */
+import { addDays, daysBetween } from './utils';
+
+/** Darunter ist der 42-Tage-Schnitt (CTL) noch nicht eingeschwungen. */
+export const MIN_CTL_HISTORY_DAYS = 42;
+
+/** Summiert loadValue (TSS bzw. hrTSS) pro Kalendertag über alle Sessions. */
 export function computeDailyLoad(derivedSessions) {
   const map = new Map();
   derivedSessions.forEach((s) => {
@@ -14,18 +19,18 @@ export function computeDailyLoad(derivedSessions) {
  * CTL_heute = CTL_gestern + (Load_heute - CTL_gestern) / 42
  * ATL_heute = ATL_gestern + (Load_heute - ATL_gestern) / 7
  * TSB_heute = CTL_heute - ATL_heute
- * Iteriert Tag für Tag vom ersten bis zum letzten Trainingstag.
+ * Iteriert Tag für Tag vom ersten Trainingstag bis `today` (JJJJ-MM-TT);
+ * Ruhetage zählen mit Load 0.
  */
-export function computePMC(dailyLoadMap) {
+export function computePMC(dailyLoadMap, today) {
   const dates = [...dailyLoadMap.keys()].sort();
   if (!dates.length) return [];
-  const start = new Date(`${dates[0]}T00:00:00Z`);
-  const end = new Date(`${dates[dates.length - 1]}T00:00:00Z`);
+  const last = dates[dates.length - 1];
+  const end = last > today ? last : today;
   const days = [];
   let ctl = 0;
   let atl = 0;
-  for (let d = start; d <= end; d.setUTCDate(d.getUTCDate() + 1)) {
-    const iso = d.toISOString().slice(0, 10);
+  for (let iso = dates[0]; iso <= end; iso = addDays(iso, 1)) {
     const load = dailyLoadMap.get(iso) || 0;
     ctl = ctl + (load - ctl) / 42;
     atl = atl + (load - atl) / 7;
@@ -39,4 +44,27 @@ export function computePMC(dailyLoadMap) {
     });
   }
   return days;
+}
+
+const MIN_WARNING_HISTORY_DAYS = 28;
+const WARNING_RATIO = 1.5;
+
+/**
+ * Faustregel gegen zu schnelle Steigerung: Belastung der letzten 7 Tage im
+ * Verhältnis zum Wochenschnitt der letzten 28 Tage. null bei zu kurzer Historie
+ * oder ohne Belastung.
+ */
+export function rampCheck(dailyLoadMap, today) {
+  const first = [...dailyLoadMap.keys()].sort()[0];
+  if (!first || daysBetween(first, today) + 1 < MIN_WARNING_HISTORY_DAYS) return null;
+  const sumOfLast = (n) => {
+    let sum = 0;
+    for (let i = 0; i < n; i++) sum += dailyLoadMap.get(addDays(today, -i)) || 0;
+    return sum;
+  };
+  const weeklyAverage = sumOfLast(28) / 4;
+  if (!weeklyAverage) return null;
+  const last7 = sumOfLast(7);
+  const ratio = last7 / weeklyAverage;
+  return { last7, weeklyAverage, ratio, warn: ratio > WARNING_RATIO };
 }

@@ -25,6 +25,12 @@ npm run build      # erzeugt /dist
 npm run preview    # /dist lokal ausliefern (fester Port 4173)
 ```
 
+Tests (laufen auch vor jedem Deploy):
+
+```bash
+npm test
+```
+
 ## Als App installieren (Chrome, macOS)
 
 Die App ist eine installierbare PWA (Web App Manifest + Service Worker via
@@ -46,19 +52,28 @@ aktualisiert.
 
 ## Funktionen (MVP)
 
-- **FIT-Upload** — Drag & Drop, mehrere Dateien gleichzeitig
+- **FIT-Upload** — Button oder Drag & Drop irgendwo im Fenster, mehrere
+  Dateien gleichzeitig
 - **Parsing im Browser** — `fit-file-parser` v5, inkl. Behandlung aller
   bekannten Zepp/Amazfit-Eigenheiten (gerundete `avg_speed`, halbierte
   Lauf-Kadenz, fehlende Rad-Kadenz, fehlende `normalized_power`,
   Duathlon-`transition`-Sessions)
 - **Lokale Speicherung** — Dexie/IndexedDB, Duplikat-Erkennung über
   Sportart und Startzeit (Toleranz 60 Sekunden)
-- **Dashboard** mit drei Tabs: Übersicht (CTL/ATL/TSB), Rennrad, Laufen
-- **Athleten-Einstellungen** — FTP, Max-HF, Ruhe-HF editierbar; alle
+- **Übersicht** — Fitness, Ermüdung und Form (CTL/ATL/TSB) bis heute, Umfang je
+  Woche und Monat, Hinweis bei zu schneller Steigerung
+- **Einheiten** — Liste mit Filter und Löschen, Detailansicht mit Verlauf von
+  HF, Leistung oder Pace und Höhe
+- **Rennrad, Laufen, Brick** — Auswertungen je Sportart; Rad und Lauf gelten als
+  Koppeleinheit, wenn der Lauf höchstens 15 Minuten nach dem Rad beginnt
+- **Gemeinsame Belastungsskala** — 100 Punkte = eine Stunde an der Schwelle, aus
+  der Leistung (TSS) oder der Herzfrequenz (hrTSS)
+- **Datensicherung** — Backup herunterladen, zusammenführen oder ersetzen
+- **Athleten-Einstellungen** — FTP, Max-HF, Ruhe-HF, Schwellen-HF editierbar; alle
   Kennzahlen werden live neu berechnet, ohne dass Dateien erneut importiert
   werden müssen
-- **FTP-Realitätscheck** — Hinweis-Panel im Rad-Tab, das die FTP anhand der
-  besten 20-Minuten-Leistung einordnet
+- **FTP-Realitätscheck** — vergleicht die FTP mit der besten 20-Minuten-Leistung
+  der letzten 90 Tage
 
 ## Intervals.icu verbinden (optional)
 
@@ -99,9 +114,13 @@ src/
     normalize.js        Feld-Mapping, Zepp-Eigenheiten, Record-Zeitreihe
   metrics/
     power.js             NP, IF, TSS, VI, Power-Kurve, Power-Zonen
-    heartrate.js         TRIMP, HF-Zonen
+    heartrate.js         TRIMP, hrTSS, HF-Zonen
     efficiency.js        EF, aerobe Entkopplung
-    load.js               CTL/ATL/TSB (PMC)
+    load.js               CTL/ATL/TSB (PMC), Belastungswarnung
+    ftp.js                FTP-Realitätscheck
+    brick.js              Koppeleinheiten erkennen
+    periods.js            Wochen- und Monatssummen
+    timeline.js           Zeitreihe für die Detailansicht
     running.js            Pace, Kadenz-Korrektur
     deriveSession.js     verknüpft Rohdaten + Athleten-Config zu allen Kennzahlen
   sync/
@@ -110,18 +129,20 @@ src/
     useIntervalsSync.js  React-Anbindung, automatischer Start
   store/
     db.js                 Dexie-Schema, CRUD, Duplikat-Erkennung
+    backup.js             Backup erstellen, prüfen, wiederherstellen
   config/
     athlete.js            FTP/HF-Konfiguration (localStorage)
   components/
-    Overview.jsx, Cycling.jsx, Running.jsx, Upload.jsx, Settings.jsx,
-    IntervalsSync.jsx, SyncStatus.jsx, ui.jsx
+    Overview.jsx, PeriodOverview.jsx, Sessions.jsx, SessionDetail.jsx,
+    Cycling.jsx, FtpCheck.jsx, Running.jsx, Brick.jsx, Upload.jsx, Settings.jsx,
+    Backup.jsx, IntervalsSync.jsx, SyncStatus.jsx, useFitUpload.js, ui.jsx
   App.jsx
+tests/                   Automatische Tests (Vitest, künstliche Daten)
 testdata/                Beispiel-FIT-Dateien zum Testen des Parsings
 ```
 
 ## Ausbau (nächste Schritte)
 
-- Wochen-/Monats-Aggregation, ACWR, Monotonie/Strain
-- Einzelne Einheit im Detail (HF-/Power-Verlauf über die Zeit)
+- Monotonie/Strain
 - Export der Auswertung (PDF/CSV)
 - Trend-Vergleich über längere Zeiträume
