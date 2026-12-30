@@ -1,6 +1,11 @@
-import { useMemo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { CartesianGrid, Line, LineChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { C, Panel, SPORT_COLORS, ZoneBar, buttonStyle, fmtDateTime, fmtDuration, fmtLoad, fmtPace, sportLabel, tipStyle } from './ui';
+import RouteMap from './RouteMap';
+import SessionInsights from './SessionInsights';
+import Splits from './Splits';
+import { steadyHalves } from '../metrics/efficiency';
+import { DURABILITY_KJ } from '../metrics/power';
 import { buildTimeline } from '../metrics/timeline';
 
 const fmtElapsed = (sec) => {
@@ -14,6 +19,8 @@ const CURVES = {
   power: { label: 'Leistung', color: SPORT_COLORS.cycling, format: (v) => `${Math.round(v)} W` },
   pace: { label: 'Pace', color: SPORT_COLORS.running, format: (v) => `${fmtPace(v)} /km` },
   altitude: { label: 'Höhe', color: '#a79fc0', format: (v) => `${Math.round(v)} m` },
+  cadence: { label: 'Kadenz', color: '#d9822b', format: (v) => `${Math.round(v)} spm` },
+  stepLength: { label: 'Schrittlänge', color: '#6fd3b0', format: (v) => `${v.toFixed(2)} m`, axis: (v) => v.toFixed(2) },
 };
 
 function facts(s) {
@@ -32,9 +39,11 @@ function facts(s) {
       ['Intensität (IF)', unit(s.IF, '')],
       ['Variabilität (VI)', unit(s.VI, '')],
       ['Arbeit', unit(s.workKj, ' kJ')],
+      [`5 min nach ${DURABILITY_KJ.toLocaleString('de-DE')} kJ`, s.durability && `${s.durability.tired} W (${s.durability.change > 0 ? '+' : s.durability.change < 0 ? '−' : '±'}${Math.abs(s.durability.change)} %)`],
     ],
     running: [
       ['Ø Pace', s.paceMinKm ? `${fmtPace(s.paceMinKm)} /km` : null],
+      ['Steigungsbereinigt', s.gradeAdjustedPace ? `${fmtPace(s.gradeAdjustedPace)} /km` : null],
       ['Kadenz', unit(s.cadenceSpm, ' spm')],
       ['Ø Laufleistung (geschätzt)', unit(s.avgEstimatedRunPower, ' W')],
     ],
@@ -73,28 +82,34 @@ function CurveTooltip({ active, payload, curves }) {
   );
 }
 
-function CurveChart({ curve, timeline, curves, halfAt, showHalfLabels, isActive, onActivate }) {
+const CurveChart = memo(function CurveChart({ curve, timeline, curves, halves, showHalfLabels, isActive, onActivate, onHover }) {
   const { label, color } = CURVES[curve];
   const isPace = curve === 'pace';
   const end = timeline[timeline.length - 1].t;
   const halfLabel = (value) => (showHalfLabels ? { value, position: 'insideTop', fill: C.sub, fontSize: 11 } : undefined);
   return (
-    <div onPointerEnter={onActivate} onPointerDown={onActivate} style={{ marginBottom: 10 }}>
+    <div onPointerEnter={() => onActivate(curve)} onPointerDown={() => onActivate(curve)} style={{ marginBottom: 10 }}>
       <div style={{ fontSize: 12, fontWeight: 600, color: C.sub, marginBottom: 4 }}>{label}</div>
       <ResponsiveContainer width="100%" height={curve === 'altitude' ? 110 : 160}>
-        <LineChart data={timeline} syncId="session" margin={{ top: 6, right: 8, left: -16, bottom: 0 }}>
+        <LineChart
+          data={timeline}
+          syncId="session"
+          margin={{ top: 6, right: 8, left: -16, bottom: 0 }}
+          onMouseMove={(state) => onHover(state?.isTooltipActive ? state.activeTooltipIndex : null)}
+          onMouseLeave={() => onHover(null)}
+        >
           <CartesianGrid stroke={C.grid} vertical={false} />
           <XAxis dataKey="t" type="number" domain={[0, end]} tickFormatter={fmtElapsed} tick={{ fontSize: 11, fill: C.sub }} />
           <YAxis
             reversed={isPace}
             domain={isPace ? paceDomain(timeline) : curve === 'power' ? [0, 'auto'] : ['auto', 'auto']}
             allowDataOverflow={isPace}
-            tickFormatter={isPace ? fmtPace : Math.round}
+            tickFormatter={CURVES[curve].axis ?? (isPace ? fmtPace : Math.round)}
             tick={{ fontSize: 11, fill: C.sub }}
           />
-          {halfAt != null && <ReferenceArea x1={0} x2={halfAt} fill="transparent" label={halfLabel('1. Hälfte')} />}
-          {halfAt != null && <ReferenceArea x1={halfAt} x2={end} fill={C.accent} fillOpacity={0.09} label={halfLabel('2. Hälfte')} />}
-          {halfAt != null && <ReferenceLine x={halfAt} stroke={C.accentText} strokeDasharray="4 3" />}
+          {halves && <ReferenceArea x1={halves.from} x2={halves.middle} fill={C.accent} fillOpacity={0.04} label={halfLabel('1. Hälfte')} />}
+          {halves && <ReferenceArea x1={halves.middle} x2={end} fill={C.accent} fillOpacity={0.11} label={halfLabel('2. Hälfte')} />}
+          {halves && <ReferenceLine x={halves.middle} stroke={C.accentText} strokeDasharray="4 3" />}
           {/* Alle Diagramme zeigen denselben Zeitpunkt, das Infofenster nur das berührte. */}
           <Tooltip content={isActive ? <CurveTooltip curves={curves} /> : () => null} />
           <Line dataKey={curve} name={label} stroke={color} strokeWidth={2} dot={false} isAnimationActive={false} />
@@ -102,19 +117,26 @@ function CurveChart({ curve, timeline, curves, halfAt, showHalfLabels, isActive,
       </ResponsiveContainer>
     </div>
   );
-}
+});
 
-export default function SessionDetail({ session, onBack }) {
+export default function SessionDetail({ session, sessions, onBack }) {
   const timeline = useMemo(() => buildTimeline(session.records), [session.records]);
-  const [hidden, setHidden] = useState([]);
+  const [hidden, setHidden] = useState(['cadence', 'stepLength']);
   const [active, setActive] = useState(null);
+  const [hoverIndex, setHoverIndex] = useState(null);
 
-  const available = ['hr', session.sport === 'running' ? 'pace' : 'power', 'altitude'].filter((key) =>
-    timeline.some((p) => p[key] != null)
+  const available = useMemo(
+    () =>
+      ['hr', ...(session.sport === 'running' ? ['pace', 'cadence', 'stepLength'] : ['power']), 'altitude'].filter((key) =>
+        timeline.some((p) => p[key] != null)
+      ),
+    [session.sport, timeline]
   );
-  const visible = available.filter((key) => !hidden.includes(key));
-  // Gleiche Teilung wie in metrics/efficiency.js: Mitte der Messpunkte.
-  const halfAt = session.decoupling != null ? session.records[Math.floor(session.records.length / 2)].t : null;
+  const visible = useMemo(() => available.filter((key) => !hidden.includes(key)), [available, hidden]);
+  const halves = useMemo(() => {
+    const parts = session.decoupling != null ? steadyHalves(session.records) : null;
+    return parts && { from: parts[0][0].t, middle: parts[1][0].t };
+  }, [session]);
   const hasHrZones = session.hrZoneSeconds.some((v) => v > 0);
 
   return (
@@ -133,11 +155,15 @@ export default function SessionDetail({ session, onBack }) {
         </dl>
       </Panel>
 
+      <SessionInsights session={session} sessions={sessions} />
+
+      <RouteMap sport={session.sport} timeline={timeline} hoverIndex={hoverIndex} />
+
       <Panel
         title="Verlauf"
         note={
-          halfAt != null
-            ? 'Die Markierung zeigt beide Hälften, aus denen die Entkopplung berechnet wird. Lücken bedeuten Pause oder fehlende Messwerte.'
+          halves
+            ? 'Die Markierung zeigt beide Hälften, aus denen die Entkopplung berechnet wird, ohne die ersten 10 Minuten. Lücken bedeuten Pause oder fehlende Messwerte.'
             : 'Lücken bedeuten Pause oder fehlende Messwerte.'
         }
       >
@@ -166,10 +192,11 @@ export default function SessionDetail({ session, onBack }) {
                 curve={key}
                 timeline={timeline}
                 curves={visible}
-                halfAt={halfAt}
+                halves={halves}
                 showHalfLabels={i === 0}
                 isActive={active === key}
-                onActivate={() => setActive(key)}
+                onActivate={setActive}
+                onHover={setHoverIndex}
               />
             ))}
           </>
@@ -177,6 +204,8 @@ export default function SessionDetail({ session, onBack }) {
           <div style={{ fontSize: 13, color: C.sub }}>Diese Einheit enthält keine Verlaufsdaten.</div>
         )}
       </Panel>
+
+      <Splits session={session} />
 
       {(hasHrZones || session.pwZoneSeconds) && (
         <Panel title="Zonenverteilung">

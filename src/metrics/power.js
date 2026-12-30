@@ -71,6 +71,18 @@ export function powerCurve(powerSeries, windows = POWER_CURVE_WINDOWS) {
   return result;
 }
 
+export const DURABILITY_KJ = 1000;
+
+/** Beste 5 Minuten vor und nach 1.000 kJ Arbeit. null, wenn die Fahrt zu kurz war. */
+export function durability(powerSeries) {
+  let joules = 0;
+  const split = powerSeries.findIndex((p) => (joules += p) >= DURABILITY_KJ * 1000);
+  if (split < 0) return null;
+  const fresh = powerCurve(powerSeries.slice(0, split), [300])[300];
+  const tired = powerCurve(powerSeries.slice(split), [300])[300];
+  return fresh && tired ? { fresh, tired, change: Math.round((tired / fresh - 1) * 100) } : null;
+}
+
 /** Power-Zonen (Coggan-Modell) als untere Grenzen, aus der FTP abgeleitet. */
 export function powerZonesForFtp(ftp) {
   return [0, Math.round(ftp * 0.55), Math.round(ftp * 0.75), Math.round(ftp * 0.9), Math.round(ftp * 1.05)];

@@ -4,6 +4,8 @@ import {
   Tooltip, ResponsiveContainer, ReferenceLine, Cell, ComposedChart, Area, PieChart, Pie,
 } from 'recharts';
 import { C, Stat, Panel, Legend, MiniSport, tipStyle, shortDate, fmtLoad, Empty } from './ui';
+import IntensityOverview from './IntensityOverview';
+import LoadOutlook from './LoadOutlook';
 import PeriodOverview from './PeriodOverview';
 import { groupBricks } from '../metrics/brick';
 import { MIN_CTL_HISTORY_DAYS } from '../metrics/load';
@@ -138,7 +140,11 @@ export default function Overview({ sessions, pmc, dailyLoad, today }) {
         </div>
       </Panel>
 
+      <LoadOutlook dailyLoad={dailyLoad} pmc={pmc} today={today} />
+
       <PeriodOverview sessions={sessions} dailyLoad={dailyLoad} today={today} />
+
+      <IntensityOverview sessions={sessions} today={today} />
 
       <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap' }}>
         <div style={{ flex: 1, minWidth: 280 }}>

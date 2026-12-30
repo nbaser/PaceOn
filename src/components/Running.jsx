@@ -1,7 +1,8 @@
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ComposedChart, Bar, ReferenceLine } from 'recharts';
+import HrTrend from './HrTrend';
 import { C, Stat, Panel, ZoneBar, ZoneLegend, tipStyle, shortDate, fmtDateTime, fmtPace, Empty } from './ui';
 
-export default function Running({ sessions }) {
+export default function Running({ sessions, zoneBounds, today }) {
   const run = sessions.filter((s) => s.sport === 'running');
   if (!run.length) return <Empty t="Keine Lauf-Einheiten in diesem Bestand." />;
   const effData = run.map((s) => ({ d: shortDate(s.date), EF: s.ef, decoupling: s.decoupling, pace: s.paceMinKm }));
@@ -65,6 +66,8 @@ export default function Running({ sessions }) {
         )}
       </div>
 
+      <HrTrend sessions={sessions} sport="running" zoneBounds={zoneBounds} today={today} />
+
       <Panel
         title="Intensitäts-Warnung"
         note="Beim Grundlagenaufbau sollten die meisten Läufe überwiegend in Z1–Z2 liegen. Viel Zeit in Z4–Z5 ist klassisches 'zu hart gelaufen' und bremst den aeroben Aufbau, weil die lockeren Reize fehlen."
@@ -91,7 +94,7 @@ export default function Running({ sessions }) {
         <div style={{ flex: 1, minWidth: 300 }}>
           <Panel
             title="Pace-Entwicklung"
-            note="Ø-Pace je Lauf. Aussagekräftig wird der Trend erst im Verhältnis zur Herzfrequenz (rechts)."
+            note="Ø-Pace je Lauf. Aussagekräftig wird der Trend erst im Verhältnis zur Herzfrequenz, siehe oben."
             right={
               paceTrend != null && (
                 <span
@@ -122,7 +125,7 @@ export default function Running({ sessions }) {
           </Panel>
         </div>
         <div style={{ flex: 1, minWidth: 300 }}>
-          <Panel title="Aerobe Effizienz" note="EF (Pace/HF) steigt und Entkopplung sinkt, wenn dein aerobes Fundament wächst. Negative Entkopplung = sehr gleichmäßig gelaufen.">
+          <Panel title="Aerobe Effizienz" note="EF (Pace/HF) steigt und Entkopplung sinkt, wenn dein aerobes Fundament wächst. Negative Entkopplung = sehr gleichmäßig gelaufen. Die ersten 10 Minuten und Pausen zählen nicht.">
             <ResponsiveContainer width="100%" height={200}>
               <ComposedChart data={effData} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
                 <CartesianGrid stroke={C.grid} vertical={false} />

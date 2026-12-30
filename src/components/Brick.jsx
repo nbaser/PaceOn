@@ -1,6 +1,7 @@
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { C, Stat, Panel, ZoneBar, tipStyle, shortDate, fmtLoad, fmtPace, Empty } from './ui';
 import { groupBricks, transitionMinutes } from '../metrics/brick';
+import { compareAtHr } from '../metrics/hrTrend';
 
 function average(items, pick) {
   const vals = items.map(pick).filter((v) => v != null);
@@ -31,6 +32,9 @@ export default function Brick({ sessions }) {
   const brickAvgPace = average(brickRuns, (s) => s.paceMinKm);
   const pureAvgPace = average(pureRunning, (s) => s.paceMinKm);
   const paceDiff = brickAvgPace != null && pureAvgPace != null ? brickAvgPace - pureAvgPace : null;
+
+  const hrDiffs = brickRuns.map((s) => compareAtHr(s, pureRunning)).filter(Boolean);
+  const hrDiffSec = hrDiffs.length ? Math.round(average(hrDiffs, (c) => c.diff) * 60) : null;
 
   const transitions = bricks.map((g) => ({ date: g[0].date, min: transitionMinutes(g) })).filter((t) => t.min != null);
   const fastest = transitions.reduce((best, t) => (best == null || t.min < best.min ? t : best), null);
@@ -89,6 +93,16 @@ export default function Brick({ sessions }) {
             }
             accent={C.run}
             info="Durchschnittspace der Laufanteile aus Brick-Einheiten, verglichen mit reinen Läufen."
+          />
+        )}
+        {hrDiffSec != null && (
+          <Stat
+            label="Koppellauf bei gleicher HF"
+            value={`${hrDiffSec > 0 ? '+' : hrDiffSec < 0 ? '−' : '±'}${Math.abs(hrDiffSec)}`}
+            unit="s/km"
+            hint={`gegenüber reinen Läufen · Basis: ${hrDiffs.length} ${hrDiffs.length === 1 ? 'Koppellauf' : 'Koppelläufe'}`}
+            accent={C.run}
+            info="Wie viel langsamer (+) oder schneller (−) du nach dem Rad bei gleicher Herzfrequenz läufst, verglichen mit reinen Läufen der 42 Tage davor. Je näher an 0, desto besser verträgst du den Wechsel."
           />
         )}
         {brickAvgPower != null && (

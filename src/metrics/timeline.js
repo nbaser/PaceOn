@@ -60,6 +60,10 @@ export function buildTimeline(records) {
     collect(bucket, 'altitude', r.altitude);
     collect(bucket, 'power', r.power);
     collect(bucket, 'speed', speeds[i]);
+    collect(bucket, 'cadence', r.cadence || null);
+    collect(bucket, 'stepLength', r.stepLengthMm ?? null);
+    // Kein Mittelwert: Position muss auf der Strecke liegen. 0/0 heißt „kein GPS“.
+    if (r.lat && r.lng) Object.assign(bucket, { lat: r.lat, lng: r.lng });
   });
 
   const avg = (entry) => (entry ? entry.sum / entry.n : null);
@@ -70,6 +74,10 @@ export function buildTimeline(records) {
       hr: avg(b.hr),
       altitude: avg(b.altitude),
       power: avg(b.power),
+      cadence: b.cadence ? avg(b.cadence) * 2 : null, // Uhr zählt nur ein Bein
+      stepLength: b.stepLength ? avg(b.stepLength) / 1000 : null,
+      lat: b.lat ?? null,
+      lng: b.lng ?? null,
       pace: speed != null && speed >= MIN_MOVING_SPEED ? 1000 / speed / 60 : null,
     };
   });

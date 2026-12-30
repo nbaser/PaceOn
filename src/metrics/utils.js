@@ -32,3 +32,18 @@ export function addDays(day, n) {
 export function daysBetween(from, to) {
   return Math.round((new Date(`${to}T00:00:00Z`) - new Date(`${from}T00:00:00Z`)) / 86400000);
 }
+
+/**
+ * Ausgleichsgerade durch Punkte {x, y}. `spread` ist die typische Abweichung
+ * der Punkte von der Geraden. null, wenn alle x gleich sind.
+ */
+export function linearTrend(points) {
+  const mx = mean(points.map((p) => p.x));
+  const my = mean(points.map((p) => p.y));
+  const varX = points.reduce((sum, p) => sum + (p.x - mx) ** 2, 0);
+  if (!varX) return null;
+  const slope = points.reduce((sum, p) => sum + (p.x - mx) * (p.y - my), 0) / varX;
+  const at = (x) => my + slope * (x - mx);
+  const spread = Math.sqrt(points.reduce((sum, p) => sum + (p.y - at(p.x)) ** 2, 0) / Math.max(1, points.length - 2));
+  return { slope, at, spread };
+}

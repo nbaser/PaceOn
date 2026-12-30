@@ -1,25 +1,88 @@
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ComposedChart, Bar, ReferenceLine } from 'recharts';
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ComposedChart, Bar } from 'recharts';
 import FtpCheck from './FtpCheck';
-import { C, Stat, Panel, ZoneBar, ZoneLegend, tipStyle, shortDate, fmtDateTime, Empty } from './ui';
+import HrTrend from './HrTrend';
+import { FtpHistory, PowerCurveComparison } from './PowerTrends';
+import { C, Stat, Panel, ZoneBar, ZoneLegend, tipStyle, shortDate, fmtDateTime, fmtDuration, fmtLoad, Empty } from './ui';
 
-export default function Cycling({ sessions, ftp, today, onFtpChange }) {
-  const cyc = sessions.filter((s) => s.sport === 'cycling' && s.hasPower !== false);
-  if (!cyc.length) {
-    return (
-      <>
-        <FtpCheck sessions={sessions} ftp={ftp} today={today} onApply={onFtpChange} />
-        <Empty t="Keine Rad-Einheiten mit Leistungsdaten in diesem Bestand. Fahrten ohne Leistungsmesser findest du unter „Einheiten“." />
-      </>
-    );
-  }
+/** Werte, die jede Fahrt liefert, auch ohne Leistungsmesser. */
+function RideSummary({ rides }) {
+  const sum = (pick) => rides.reduce((a, s) => a + (pick(s) || 0), 0);
+  const withHr = rides.filter((s) => s.avgHr);
+  const withHrZones = rides.filter((s) => s.hrZoneSeconds.some((v) => v > 0));
+  const longest = rides.reduce((best, s) => (s.durationMin > (best?.durationMin ?? 0) ? s : best), null);
+  const km = sum((s) => s.distanceKm);
 
-  const pcData = [5, 60, 300, 600, 1200].map((w) => {
-    const row = { w: w < 60 ? `${w}s` : `${w / 60}min` };
-    cyc.forEach((s) => (row[s.startTime] = s.powerCurve?.[w]));
-    return row;
-  });
+  return (
+    <>
+      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 18 }}>
+        <Stat label="Fahrten" value={rides.length} accent={C.cyc} info="Alle Rad-Einheiten, mit und ohne Leistungsdaten." />
+        <Stat label="Gesamtdauer" value={(sum((s) => s.durationMin) / 60).toFixed(1)} unit="h" info="Summierte Dauer aller Fahrten." />
+        {km > 0 && (
+          <Stat label="Gesamt-Distanz" value={km.toFixed(1)} unit="km" info="Summe aller Kilometer. Fahrten auf der Rolle können ohne Distanz gespeichert sein." />
+        )}
+        <Stat
+          label="Belastung"
+          value={Math.round(sum((s) => s.loadValue))}
+          unit="Punkte"
+          info="100 Punkte entsprechen einer Stunde an der Schwelle – aus der Leistung, sonst aus der Herzfrequenz."
+        />
+        {withHr.length > 0 && (
+          <Stat
+            label="Ø Herzfrequenz"
+            value={Math.round(withHr.reduce((a, s) => a + s.avgHr, 0) / withHr.length)}
+            unit="bpm"
+            info="Mittelwert der Durchschnitts-HF aller Fahrten."
+          />
+        )}
+        {longest && (
+          <Stat label="Längste Fahrt" value={fmtDuration(longest.durationMin)} hint={shortDate(longest.date)} info="Die Fahrt mit der längsten Dauer." />
+        )}
+      </div>
+
+      {withHrZones.length > 0 && (
+        <Panel title="Herzfrequenz-Zonen" note="Grundlagenfahrten sollten überwiegend in Z1–Z2 liegen.">
+          <ZoneLegend />
+          {withHrZones.map((s) => (
+            <div key={s.id} style={{ marginBottom: 10 }}>
+              <div style={{ fontSize: 12.5, color: C.sub, marginBottom: 4 }}>
+                {fmtDateTime(s.startTime)} · {fmtDuration(s.durationMin)}
+                {s.distanceKm > 0 && ` · ${s.distanceKm} km`} · {fmtLoad(s)}
+              </div>
+              <ZoneBar seconds={s.hrZoneSeconds} showLegend={false} />
+            </div>
+          ))}
+        </Panel>
+      )}
+    </>
+  );
+}
+
+export default function Cycling({ sessions, athlete, today, onFtpChange }) {
+  const rides = sessions.filter((s) => s.sport === 'cycling');
+  if (!rides.length) return <Empty t="Keine Rad-Einheiten in diesem Bestand." />;
+  const withPower = rides.filter((s) => s.hasPower);
+  const { ftp } = athlete;
+
+  return (
+    <div>
+      <RideSummary rides={rides} />
+      {withPower.length > 0 && (
+        <>
+          <HrTrend sessions={sessions} sport="cycling" zoneBounds={athlete.hrZones} today={today} />
+          <PowerCurveComparison sessions={sessions} today={today} />
+          <FtpHistory sessions={sessions} history={athlete.history} today={today} />
+          <PowerAnalysis cyc={withPower} ftp={ftp} weightKg={athlete.weightKg} />
+        </>
+      )}
+      <FtpCheck sessions={sessions} ftp={ftp} today={today} onApply={onFtpChange} />
+    </div>
+  );
+}
+
+/** Auswertungen für Fahrten mit Leistungsdaten. */
+function PowerAnalysis({ cyc, ftp, weightKg }) {
   const effData = cyc.map((s) => ({ d: shortDate(s.date), EF: s.ef, decoupling: s.decoupling }));
-  const npData = cyc.map((s) => ({ d: shortDate(s.date), np: s.np }));
+  const npData = cyc.map((s) => ({ d: shortDate(s.date), np: s.np, ftp: s.ftp }));
   const best20 = Math.max(...cyc.map((s) => s.powerCurve?.[1200] || 0));
   const bestKj = cyc.reduce((best, s) => (s.workKj != null && s.workKj > (best?.workKj ?? -Infinity) ? s : best), null);
   const bestDist = cyc.reduce((best, s) => (s.distanceKm != null && s.distanceKm > (best?.distanceKm ?? -Infinity) ? s : best), null);
@@ -31,7 +94,7 @@ export default function Cycling({ sessions, ftp, today, onFtpChange }) {
           label="FTP (Basis)"
           value={ftp}
           unit="W"
-          hint="siehe Realitätscheck"
+          hint={weightKg ? `${(ftp / weightKg).toFixed(2)} W/kg` : 'Gewicht eintragen für W/kg'}
           accent={C.cyc}
           info="Deine aktuell hinterlegte Functional Threshold Power. Basis für IF, TSS und die Power-Zonen. In den Einstellungen anpassbar."
         />
@@ -83,18 +146,18 @@ export default function Cycling({ sessions, ftp, today, onFtpChange }) {
         )}
       </div>
 
-      <FtpCheck sessions={sessions} ftp={ftp} today={today} onApply={onFtpChange}>
+      <Panel title="Normalized Power" note="NP je Fahrt im Vergleich zur FTP, die am jeweiligen Tag galt.">
         <ResponsiveContainer width="100%" height={220}>
           <LineChart data={npData} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
             <CartesianGrid stroke={C.grid} vertical={false} />
             <XAxis dataKey="d" tick={{ fontSize: 11, fill: C.sub }} />
             <YAxis tick={{ fontSize: 11, fill: C.sub }} />
-            <Tooltip contentStyle={tipStyle} formatter={(v) => [`${v} W`, 'NP']} />
-            <ReferenceLine y={ftp} stroke={C.amber} strokeDasharray="5 3" label={{ value: `FTP ${ftp} W`, position: 'insideTopRight', fill: C.amber, fontSize: 11 }} />
+            <Tooltip contentStyle={tipStyle} formatter={(v, name) => [`${v} W`, name]} />
+            <Line type="stepAfter" dataKey="ftp" name="FTP" stroke={C.amber} strokeDasharray="5 3" dot={false} />
             <Line type="monotone" className="glow" dataKey="np" name="NP" stroke={C.cyc} strokeWidth={2.5} dot={{ r: 4 }} />
           </LineChart>
         </ResponsiveContainer>
-      </FtpCheck>
+      </Panel>
 
       <Panel
         title="Power-Zonen-Verteilung"
@@ -113,22 +176,7 @@ export default function Cycling({ sessions, ftp, today, onFtpChange }) {
 
       <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap' }}>
         <div style={{ flex: 1, minWidth: 300 }}>
-          <Panel title="Power-Kurve" note="Beste Durchschnittsleistung je Zeitfenster. Wächst die Kurve über die Wochen, steigt deine Leistungsfähigkeit.">
-            <ResponsiveContainer width="100%" height={200}>
-              <LineChart data={pcData} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
-                <CartesianGrid stroke={C.grid} vertical={false} />
-                <XAxis dataKey="w" tick={{ fontSize: 11, fill: C.sub }} />
-                <YAxis tick={{ fontSize: 11, fill: C.sub }} />
-                <Tooltip contentStyle={tipStyle} />
-                {cyc.map((s, i) => (
-                  <Line key={i} dataKey={s.startTime} name={shortDate(s.date)} stroke={i % 2 === 0 ? C.accentDim : C.cyc} strokeWidth={2.5} dot={{ r: 3 }} connectNulls />
-                ))}
-              </LineChart>
-            </ResponsiveContainer>
-          </Panel>
-        </div>
-        <div style={{ flex: 1, minWidth: 300 }}>
-          <Panel title="Aerobe Effizienz" note="Efficiency Factor (NP/HF) steigt und Entkopplung sinkt, wenn dein aerobes Fundament wächst – die zwei wichtigsten Grundlagen-Trends.">
+          <Panel title="Aerobe Effizienz" note="Efficiency Factor (NP/HF) steigt und Entkopplung sinkt, wenn dein aerobes Fundament wächst – die zwei wichtigsten Grundlagen-Trends. Entkopplung gibt es nur für gleichmäßige Fahrten (VI bis 1,1), ohne die ersten 10 Minuten.">
             <ResponsiveContainer width="100%" height={200}>
               <ComposedChart data={effData} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
                 <CartesianGrid stroke={C.grid} vertical={false} />

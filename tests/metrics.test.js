@@ -67,13 +67,28 @@ describe('Herzfrequenz', () => {
 
 describe('Effizienz und Pace', () => {
   it('Entkopplung bezieht sich auf die erste Hälfte', () => {
-    const records = range(100, (i) => ({ power: 200, heartRate: i < 50 ? 100 : 125 }));
+    const records = range(3000, (t) => ({ t, power: 200, heartRate: t < 1800 ? 100 : 125 }));
     // Effizienz 2,0 -> 1,6: 20 % Verlust
     expect(decoupling(records, 'power')).toBe(20);
   });
+  it('Entkopplung ignoriert Einlaufen und Stillstand', () => {
+    const records = range(3000, (t) => ({ t, speedMs: 3, heartRate: t < 600 ? 100 : 150 }));
+    expect(decoupling(records, 'speedMs')).toBe(0);
+    const withStop = records.map((r) => (r.t > 2500 && r.t < 2800 ? { ...r, speedMs: 0 } : r));
+    expect(decoupling(withStop, 'speedMs')).toBe(0);
+    expect(decoupling(records.slice(0, 1100), 'speedMs')).toBeNull();
+  });
+  it('Entkopplung gibt es beim Rad nur für gleichmäßige Fahrten', () => {
+    const ride = (power) => {
+      const raw = rawSession({ sport: 'cycling' });
+      return deriveSession({ ...raw, records: raw.records.map((r) => ({ ...r, power: power(r.t) })) }, ATHLETE);
+    };
+    expect(ride(() => 200).decoupling).toBe(0);
+    expect(ride((t) => (Math.floor(t / 300) % 2 ? 350 : 80)).decoupling).toBeNull();
+  });
   it('Entkopplung braucht genug Daten und HF', () => {
-    expect(decoupling(range(10, () => ({ power: 200, heartRate: 100 })), 'power')).toBeNull();
-    expect(decoupling(range(100, () => ({ power: 200, heartRate: null })), 'power')).toBeNull();
+    expect(decoupling(range(10, (t) => ({ t, power: 200, heartRate: 100 })), 'power')).toBeNull();
+    expect(decoupling(range(3000, (t) => ({ t, power: 200, heartRate: null })), 'power')).toBeNull();
     expect(decoupling([], 'power')).toBeNull();
   });
   it('EF, Pace und Kadenz', () => {

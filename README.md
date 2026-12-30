@@ -64,14 +64,19 @@ aktualisiert.
   Woche und Monat, Hinweis bei zu schneller Steigerung
 - **Einheiten** — Liste mit Filter und Löschen, Detailansicht mit Verlauf von
   HF, Leistung oder Pace und Höhe
+- **Einordnung je Einheit** — Vergleich bei gleicher Herzfrequenz mit den 42 Tagen
+  davor, Bestwerte mit Rang über 90 Tage, steigungsbereinigte Pace, Abschnitte
+- **Strecke** — als Linie nach HF, Pace oder Leistung eingefärbt, ohne Kartendienst
+- **Trends** — Pace bzw. Leistung bei gleicher Herzfrequenz, Leistungskurve im
+  Zeitvergleich, FTP-Verlauf mit Ausblick, Anteil lockeres und hartes Training
+- **Wochenausblick** — passende Belastung für die laufende Woche als Faustregel
 - **Rennrad, Laufen, Brick** — Auswertungen je Sportart; Rad und Lauf gelten als
   Koppeleinheit, wenn der Lauf höchstens 15 Minuten nach dem Rad beginnt
 - **Gemeinsame Belastungsskala** — 100 Punkte = eine Stunde an der Schwelle, aus
   der Leistung (TSS) oder der Herzfrequenz (hrTSS)
 - **Datensicherung** — Backup herunterladen, zusammenführen oder ersetzen
-- **Athleten-Einstellungen** — FTP, Max-HF, Ruhe-HF, Schwellen-HF editierbar; alle
-  Kennzahlen werden live neu berechnet, ohne dass Dateien erneut importiert
-  werden müssen
+- **Athleten-Einstellungen** — FTP, Max-HF, Ruhe-HF, Schwellen-HF und Gewicht mit
+  „gültig ab“-Datum; jede Einheit wird mit den Werten ihres Tages berechnet
 - **FTP-Realitätscheck** — vergleicht die FTP mit der besten 20-Minuten-Leistung
   der letzten 90 Tage
 

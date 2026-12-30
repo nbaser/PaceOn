@@ -1,8 +1,8 @@
 import { Panel, fmtDate, primaryButtonStyle } from './ui';
 import { FTP_WINDOW_DAYS, ftpCheck } from '../metrics/ftp';
 
-/** Vergleicht die eingestellte FTP mit der besten 20-Minuten-Leistung; `children` zeigt den Verlauf. */
-export default function FtpCheck({ sessions, ftp, today, onApply, children }) {
+/** Vergleicht die eingestellte FTP mit der besten 20-Minuten-Leistung. */
+export default function FtpCheck({ sessions, ftp, today, onApply }) {
   const { status, best20, suggestion, session } = ftpCheck(sessions, ftp, today);
   const basis =
     status !== 'none' &&
@@ -17,11 +17,10 @@ export default function FtpCheck({ sessions, ftp, today, onApply, children }) {
   return (
     <Panel title="FTP-Realitätscheck" note={text}>
       {status === 'raise' && (
-        <button type="button" onClick={() => onApply(suggestion)} style={{ ...primaryButtonStyle, marginBottom: 16 }}>
-          Vorschlag übernehmen: {suggestion} W
+        <button type="button" onClick={() => onApply(suggestion)} style={primaryButtonStyle}>
+          Ab heute übernehmen: {suggestion} W
         </button>
       )}
-      {children}
     </Panel>
   );
 }

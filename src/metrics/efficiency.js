@@ -22,17 +22,29 @@ function halfEfficiency(records, metricKey) {
   return avgHr ? avgMetric / avgHr : null;
 }
 
+/** Beim Einlaufen steigt die HF noch und würde die erste Hälfte zu gut aussehen lassen. */
+export const WARMUP_SEC = 600;
+const MIN_STEADY_SEC = 600;
+const MIN_MOVING_SPEED = 0.5; // m/s
+
+/** Beide Hälften ohne die ersten 10 Minuten und ohne Stillstand; null, wenn zu kurz. */
+export function steadyHalves(records) {
+  const steady = (records ?? []).filter((r) => r.t >= WARMUP_SEC && (r.speedMs == null || r.speedMs >= MIN_MOVING_SPEED));
+  if (steady.length < 20 || steady[steady.length - 1].t - steady[0].t < MIN_STEADY_SEC) return null;
+  const mid = Math.floor(steady.length / 2);
+  return [steady.slice(0, mid), steady.slice(mid)];
+}
+
 /**
- * Aerobe Entkopplung: Einheit in zwei Hälften teilen, je Hälfte (Metrik/HF)
- * bilden, dann Decoupling% = (Eff_1 - Eff_2) / Eff_1 × 100 (übliche Definition,
- * Bezug ist die erste Hälfte).
+ * Aerobe Entkopplung: Einheit nach dem Einlaufen in zwei Hälften teilen, je
+ * Hälfte (Metrik/HF) bilden, dann Decoupling% = (Eff_1 - Eff_2) / Eff_1 × 100
+ * (übliche Definition, Bezug ist die erste Hälfte).
  * metricKey: 'power' (Rad) oder 'speedMs' (Lauf).
  */
 export function decoupling(records, metricKey) {
-  if (!records || records.length < 20) return null; // zu kurz für sinnvolle Halbierung
-  const mid = Math.floor(records.length / 2);
-  const e1 = halfEfficiency(records.slice(0, mid), metricKey);
-  const e2 = halfEfficiency(records.slice(mid), metricKey);
+  const halves = steadyHalves(records);
+  if (!halves) return null;
+  const [e1, e2] = halves.map((half) => halfEfficiency(half, metricKey));
   if (e1 == null || e2 == null || e1 === 0) return null;
   return Math.round(((e1 - e2) / e1) * 1000) / 10;
 }

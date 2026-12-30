@@ -14,7 +14,7 @@ import Backup from './components/Backup';
 import { checkBackupReminder } from './store/backup';
 import { deleteSession, getAllSessions } from './store/db';
 import { useIntervalsSync } from './sync/useIntervalsSync';
-import { loadAthlete, sanitizeAthlete, saveAthlete } from './config/athlete';
+import { addValues, loadAthlete, sanitizeAthlete, saveAthlete } from './config/athlete';
 import { deriveSessions } from './metrics/deriveSession';
 import { computeDailyLoad, computePMC } from './metrics/load';
 import { localDay } from './metrics/utils';
@@ -30,7 +30,7 @@ const TABS = [
 export default function App() {
   const [tab, setTab] = useState('overview');
   const [rawSessions, setRawSessions] = useState([]);
-  const [athlete, setAthlete] = useState(loadAthlete());
+  const [athlete, setAthlete] = useState(loadAthlete);
   const [showSettings, setShowSettings] = useState(false);
   const [loading, setLoading] = useState(true);
 
@@ -156,9 +156,9 @@ export default function App() {
             {tab === 'overview' && <Overview sessions={sessions} pmc={pmc} dailyLoad={dailyLoad} today={today} />}
             {tab === 'sessions' && <Sessions sessions={sessions} today={today} onDelete={removeSession} />}
             {tab === 'cycling' && (
-              <Cycling sessions={sessions} ftp={athlete.ftp} today={today} onFtpChange={(ftp) => updateAthlete({ ...athlete, ftp })} />
+              <Cycling sessions={sessions} athlete={athlete} today={today} onFtpChange={(ftp) => updateAthlete(addValues(athlete, today, { ftp }))} />
             )}
-            {tab === 'running' && <Running sessions={sessions} />}
+            {tab === 'running' && <Running sessions={sessions} zoneBounds={athlete.hrZones} today={today} />}
             {tab === 'brick' && <Brick sessions={sessions} />}
           </>
         )}

@@ -108,7 +108,7 @@ export default function Sessions({ sessions, today, onDelete }) {
   }
 
   const open = sessions.find((s) => s.id === openId);
-  if (open) return <SessionDetail session={open} onBack={() => setOpenId(null)} />;
+  if (open) return <SessionDetail key={open.id} session={open} sessions={sessions} onBack={() => setOpenId(null)} />;
 
   const changeFilter = (setter) => (value) => {
     setter(value);

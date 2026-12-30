@@ -1,5 +1,6 @@
 // Performance Management Chart: Tages-Load, CTL/ATL/TSB.
 
+import { periodStart } from './periods';
 import { addDays, daysBetween } from './utils';
 
 /** Darunter ist der 42-Tage-Schnitt (CTL) noch nicht eingeschwungen. */
@@ -67,4 +68,41 @@ export function rampCheck(dailyLoadMap, today) {
   const last7 = sumOfLast(7);
   const ratio = last7 / weeklyAverage;
   return { last7, weeklyAverage, ratio, warn: ratio > WARNING_RATIO };
+}
+
+/** Änderung der Fitness (CTL) in den letzten 7 Tagen; null, solange CTL noch nicht eingeschwungen ist. */
+export function ctlRamp(pmc) {
+  if (pmc.length < MIN_CTL_HISTORY_DAYS + 7) return null;
+  return Math.round((pmc[pmc.length - 1].ctl - pmc[pmc.length - 8].ctl) * 10) / 10;
+}
+
+const CORRIDOR = [0.8, 1.3];
+
+/**
+ * Faustregel für die laufende Woche: 80 bis 130 % des Wochenschnitts der vier
+ * Wochen davor. `ctl` ist die Fitness am Sonntag, wenn der Rest bis zur unteren
+ * bzw. oberen Grenze gleichmäßig auf die übrigen Tage verteilt wird.
+ */
+export function weekCorridor(dailyLoadMap, pmc, today) {
+  const monday = periodStart(today, 'week');
+  const start = addDays(monday, -28);
+  const first = [...dailyLoadMap.keys()].sort()[0];
+  if (!first || first > start) return null;
+  const sumOf = (from, n) => {
+    let sum = 0;
+    for (let i = 0; i < n; i++) sum += dailyLoadMap.get(addDays(from, i)) || 0;
+    return sum;
+  };
+  const average = sumOf(start, 28) / 4;
+  const now = pmc.find((d) => d.date === today);
+  if (!average || !now) return null;
+  const done = sumOf(monday, daysBetween(monday, today) + 1);
+  const daysLeft = 6 - daysBetween(monday, today);
+  const [low, high] = CORRIDOR.map((factor) => Math.round(average * factor));
+  const sundayCtl = (target) => {
+    let { ctl } = now;
+    for (let i = 0; i < daysLeft; i++) ctl += (Math.max(0, target - done) / daysLeft - ctl) / 42;
+    return Math.round(ctl * 10) / 10;
+  };
+  return { average, done, low, high, daysLeft, ctl: daysLeft ? [sundayCtl(low), sundayCtl(high)] : null };
 }
