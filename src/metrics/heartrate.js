@@ -11,10 +11,21 @@ export function trimp(durationMin, avgHr, restHr, maxHr) {
   return durationMin * hrr * 0.64 * Math.exp(1.92 * hrr);
 }
 
+// Längere Lücken zwischen zwei Datenpunkten sind Pausen und zählen nicht voll.
+const MAX_GAP_SEC = 10;
+
 /**
- * Das Gerät liefert time_in_hr_zone bereits fertig (Sekunden pro Zone).
- * Zepp-Dateien liefern teils ein 6. Element (ungenutzte Zone) - auf 5 Zonen kappen.
+ * Sekunden pro HF-Zone aus der HF-Zeitreihe und den Zonengrenzen des Athleten.
+ * Bewusst nicht aus time_in_hr_zone der Uhr: Das Feld fehlt in Dateien über
+ * Intervals.icu, nutzt andere Grenzen und beginnt mit der Zeit unterhalb von Z1.
  */
-export function hrZoneSecondsFromDevice(timeInHrZoneRaw) {
-  return (timeInHrZoneRaw || []).slice(0, 5).map((v) => v || 0);
+export function hrZoneSeconds(records, zoneLowerBounds) {
+  const seconds = zoneLowerBounds.map(() => 0);
+  records.forEach((r, i) => {
+    if (!r.heartRate) return;
+    const gap = i + 1 < records.length ? records[i + 1].t - r.t : 1;
+    const zone = zoneLowerBounds.findLastIndex((lower) => r.heartRate >= lower);
+    seconds[Math.max(zone, 0)] += Math.min(gap, MAX_GAP_SEC);
+  });
+  return seconds;
 }

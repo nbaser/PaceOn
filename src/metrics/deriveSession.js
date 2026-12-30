@@ -4,7 +4,7 @@
 
 import { mean, round1, round2 } from './utils';
 import { normalizedPower, intensityFactor, tss, variabilityIndex, powerCurve, powerZonesForFtp, timeInZones } from './power';
-import { trimp, hrZoneSecondsFromDevice } from './heartrate';
+import { trimp, hrZoneSeconds } from './heartrate';
 import { efCycling, efRunning, decoupling } from './efficiency';
 import { paceMinPerKm, correctedCadence } from './running';
 
@@ -28,7 +28,7 @@ export function deriveSession(raw, athlete) {
     calories: raw.calories,
     teAerobic: raw.teAerobic,
     teAnaerobic: raw.teAnaerobic,
-    hrZoneSeconds: hrZoneSecondsFromDevice(raw.hrZoneSecondsRaw),
+    hrZoneSeconds: hrZoneSeconds(records, athlete.hrZones),
     records,
   };
 

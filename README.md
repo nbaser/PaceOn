@@ -1,9 +1,9 @@
 # Trainingsanalyse
 
-Eine rein lokale Web-App zur Analyse von Rennrad- und Lauftrainings aus
+Eine lokale Web-App zur Analyse von Rennrad- und Lauftrainings aus
 Amazfit/Zepp-FIT-Dateien. Fokus: Grundlagenaufbau (Base Training). Kein
-Backend, kein Hosting, keine Cloud — alle Daten bleiben im Browser
-(IndexedDB).
+eigenes Backend: Auswertung und Speicherung laufen im Browser (IndexedDB).
+Optional lässt sich die App mit Intervals.icu verbinden, siehe unten.
 
 Siehe [files/PROJEKT-SPEC.md](files/PROJEKT-SPEC.md) für die vollständige
 fachliche Spezifikation (Metrik-Definitionen, FIT-Eigenheiten etc.).
@@ -51,14 +51,34 @@ aktualisiert.
   bekannten Zepp/Amazfit-Eigenheiten (gerundete `avg_speed`, halbierte
   Lauf-Kadenz, fehlende Rad-Kadenz, fehlende `normalized_power`,
   Duathlon-`transition`-Sessions)
-- **Lokale Speicherung** — Dexie/IndexedDB, Duplikat-Erkennung über die
-  Session-Startzeit
+- **Lokale Speicherung** — Dexie/IndexedDB, Duplikat-Erkennung über
+  Sportart und Startzeit (Toleranz 60 Sekunden)
 - **Dashboard** mit drei Tabs: Übersicht (CTL/ATL/TSB), Rennrad, Laufen
 - **Athleten-Einstellungen** — FTP, Max-HF, Ruhe-HF editierbar; alle
   Kennzahlen werden live neu berechnet, ohne dass Dateien erneut importiert
   werden müssen
 - **FTP-Realitätscheck** — Hinweis-Panel im Rad-Tab, das die FTP anhand der
   besten 20-Minuten-Leistung einordnet
+
+## Intervals.icu verbinden (optional)
+
+Unter „Einstellungen → Automatischer Sync“ den persönlichen API-Key aus den
+Intervals.icu-Einstellungen („Developer Settings“) und das Startdatum eintragen
+(Standard: 90 Tage zurück). PaceOn lädt dann beim Öffnen neue Rad- und
+Laufeinheiten, höchstens alle 15 Minuten; „Jetzt synchronisieren“ prüft jederzeit
+den gesamten Zeitraum ab dem Startdatum. Andere Sportarten werden übersprungen,
+fehlgeschlagene Einheiten beim nächsten Sync erneut versucht.
+
+- Die Trainingsdaten liegen dann zusätzlich bei Intervals.icu.
+- Der Key wird unverschlüsselt im `localStorage` des Browsers gespeichert und
+  nur an Intervals.icu gesendet. „Verbindung trennen“ löscht ihn.
+- `localStorage` gilt für die gesamte Origin: Bei GitHub Pages können alle
+  Projekte unter derselben `github.io`-Domain den Key lesen. Eine eigene Domain
+  vermeidet das.
+
+`node scripts/intervals-check.mjs` prüft, in welchem Format und wie vollständig
+Intervals.icu die eigenen Einheiten liefert. Das Skript fragt den Key verdeckt
+ab, speichert nichts und gibt keine persönlichen Daten aus.
 
 ## Technik
 
@@ -67,7 +87,8 @@ aktualisiert.
 - **Dexie** — IndexedDB-Wrapper für lokale Persistenz
 - **Recharts** — Charts
 
-Alle Daten bleiben lokal im Browser. Kein Server, keine externen Aufrufe.
+Kein eigener Server. Externe Aufrufe gibt es nur, wenn Intervals.icu verbunden
+oder die Verbindung getestet wird.
 
 ## Projektstruktur
 
@@ -83,12 +104,17 @@ src/
     load.js               CTL/ATL/TSB (PMC)
     running.js            Pace, Kadenz-Korrektur
     deriveSession.js     verknüpft Rohdaten + Athleten-Config zu allen Kennzahlen
+  sync/
+    intervals.js         Intervals.icu-API: Key, Verbindungstest, Liste, Download
+    syncSessions.js      Ablauf und Zustand des Abgleichs
+    useIntervalsSync.js  React-Anbindung, automatischer Start
   store/
     db.js                 Dexie-Schema, CRUD, Duplikat-Erkennung
   config/
     athlete.js            FTP/HF-Konfiguration (localStorage)
   components/
-    Overview.jsx, Cycling.jsx, Running.jsx, Upload.jsx, Settings.jsx, ui.jsx
+    Overview.jsx, Cycling.jsx, Running.jsx, Upload.jsx, Settings.jsx,
+    IntervalsSync.jsx, SyncStatus.jsx, ui.jsx
   App.jsx
 testdata/                Beispiel-FIT-Dateien zum Testen des Parsings
 ```

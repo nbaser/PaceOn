@@ -29,9 +29,10 @@ function buildRecordSeries(session, startIso) {
         t,
         heartRate: r.heart_rate ?? null,
         power: r.power ?? null,
-        speedMs: r.speed ?? null,
+        // Dateien über Intervals.icu enthalten nur die enhanced_*-Felder.
+        speedMs: r.speed ?? r.enhanced_speed ?? null,
         cadence: r.cadence ?? null,
-        altitude: r.altitude ?? null,
+        altitude: r.altitude ?? r.enhanced_altitude ?? null,
       });
     });
   });
@@ -66,7 +67,8 @@ export function normalizeSession(rawSession, sourceFileName) {
     totalWorkKj: rawSession.total_work ?? null,
     // Rad-Kadenz fehlt durchgängig bei Zepp-Dateien -> hier bewusst nicht gemappt.
     avgCadenceRaw: rawSession.sport === 'running' ? rawSession.avg_cadence ?? null : null,
-    // time_in_hr_zone liefert das Gerät fertig (Sekunden pro Zone).
+    // Rohwerte der Uhr: [unter Z1, Z1, …, Z5]. Nur gespeichert, nicht ausgewertet,
+    // siehe hrZoneSeconds in metrics/heartrate.js.
     hrZoneSecondsRaw: rawSession.time_in_hr_zone || [],
     records: buildRecordSeries(rawSession, startTime),
   };

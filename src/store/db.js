@@ -10,23 +10,52 @@ db.version(1).stores({
   sessions: '++id, &startTime, sport, date',
 });
 
+db.version(2).stores({
+  // Stand je Intervals.icu-Aktivität: { activityId, status, startDate }
+  // mit status 'done' | 'skipped' | 'failed'.
+  syncStatus: 'activityId',
+});
+
+// Upload und Sync können für dieselbe Einheit leicht abweichende Startzeiten liefern.
+const DUPLICATE_TOLERANCE_MS = 60 * 1000;
+
+function findDuplicate(session) {
+  const start = new Date(session.startTime).getTime();
+  const iso = (ms) => new Date(ms).toISOString();
+  return db.sessions
+    .where('startTime')
+    .between(iso(start - DUPLICATE_TOLERANCE_MS), iso(start + DUPLICATE_TOLERANCE_MS), true, true)
+    .filter((s) => s.sport === session.sport || s.startTime === session.startTime)
+    .first();
+}
+
 /**
- * Fügt Sessions ein, überspringt aber Duplikate (gleiche Startzeit bereits
- * in der DB vorhanden). Liefert { added, skipped } für die UI-Rückmeldung.
+ * Fügt Sessions ein, überspringt aber Duplikate (gleiche Sportart, Start höchstens
+ * 60 Sekunden auseinander). Liefert { added, skipped } für die UI-Rückmeldung.
  */
 export async function addSessionsIfNew(sessions) {
-  const added = [];
-  const skipped = [];
-  for (const session of sessions) {
-    const existing = await db.sessions.where('startTime').equals(session.startTime).first();
-    if (existing) {
-      skipped.push(session);
-      continue;
+  if (sessions.some((s) => !s.startTime)) throw new Error('Startzeit fehlt in der Datei.');
+  return db.transaction('rw', db.sessions, async () => {
+    const added = [];
+    const skipped = [];
+    for (const session of sessions) {
+      if (await findDuplicate(session)) {
+        skipped.push(session);
+        continue;
+      }
+      const id = await db.sessions.add(session);
+      added.push({ ...session, id });
     }
-    const id = await db.sessions.add(session);
-    added.push({ ...session, id });
-  }
-  return { added, skipped };
+    return { added, skipped };
+  });
+}
+
+export async function getSyncStatuses() {
+  return db.syncStatus.toArray();
+}
+
+export async function setSyncStatus(status) {
+  return db.syncStatus.put(status);
 }
 
 export async function getAllSessions() {

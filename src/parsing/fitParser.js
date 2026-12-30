@@ -3,9 +3,9 @@
 // gegenüber v4) - siehe normalize.js für das Feld-Mapping.
 
 import FitParser from 'fit-file-parser';
-import { normalizeSession, isSkippableSport } from './normalize';
+import { normalizeSession, isSkippableSport } from './normalize.js';
 
-function parseFitBuffer(arrayBuffer) {
+export function parseFitBuffer(arrayBuffer) {
   return new Promise((resolve, reject) => {
     const parser = new FitParser({
       force: true,
@@ -28,10 +28,14 @@ function parseFitBuffer(arrayBuffer) {
  * normalisiert. 'transition'-Sessions (Koppeleinheiten) werden übersprungen.
  */
 export async function extractSessionsFromFile(file) {
-  const buffer = await file.arrayBuffer();
+  return extractSessionsFromBuffer(await file.arrayBuffer(), file.name);
+}
+
+/** Wie extractSessionsFromFile, für bereits geladene Inhalte (Sync). */
+export async function extractSessionsFromBuffer(buffer, sourceName) {
   const raw = await parseFitBuffer(buffer);
   const sessions = (raw.sessions || [])
     .filter((s) => !isSkippableSport(s.sport))
-    .map((s) => normalizeSession(s, file.name));
+    .map((s) => normalizeSession(s, sourceName));
   return sessions;
 }

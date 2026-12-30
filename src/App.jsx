@@ -1,12 +1,15 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { C } from './components/ui';
 import Upload from './components/Upload';
 import Settings from './components/Settings';
+import IntervalsSync from './components/IntervalsSync';
+import SyncStatus from './components/SyncStatus';
 import Overview from './components/Overview';
 import Cycling from './components/Cycling';
 import Running from './components/Running';
 import Brick from './components/Brick';
 import { getAllSessions } from './store/db';
+import { useIntervalsSync } from './sync/useIntervalsSync';
 import { loadAthlete, saveAthlete } from './config/athlete';
 import { deriveSessions } from './metrics/deriveSession';
 import { computeDailyLoad, computePMC } from './metrics/load';
@@ -25,15 +28,17 @@ export default function App() {
   const [showSettings, setShowSettings] = useState(false);
   const [loading, setLoading] = useState(true);
 
-  const reload = async () => {
+  const reload = useCallback(async () => {
     const all = await getAllSessions();
     setRawSessions(all);
     setLoading(false);
-  };
+  }, []);
 
   useEffect(() => {
     reload();
-  }, []);
+  }, [reload]);
+
+  const sync = useIntervalsSync(reload);
 
   const sessions = useMemo(() => deriveSessions(rawSessions, athlete), [rawSessions, athlete]);
   const pmc = useMemo(() => computePMC(computeDailyLoad(sessions)), [sessions]);
@@ -74,7 +79,13 @@ export default function App() {
         </header>
 
         <Upload onImported={reload} />
-        {showSettings && <Settings athlete={athlete} onChange={updateAthlete} onClose={() => setShowSettings(false)} />}
+        <SyncStatus sync={sync} />
+        {showSettings && (
+          <>
+            <Settings athlete={athlete} onChange={updateAthlete} onClose={() => setShowSettings(false)} />
+            <IntervalsSync sync={sync} />
+          </>
+        )}
 
         {loading ? (
           <div style={{ color: C.sub, padding: 40, textAlign: 'center' }}>Lade …</div>
@@ -114,7 +125,8 @@ export default function App() {
         <footer style={{ marginTop: 30, fontSize: 11.5, color: C.sub, textAlign: 'center', lineHeight: 1.6 }}>
           FTP {athlete.ftp} W · Max-HF {athlete.maxHr} · Zonen wie Zepp-App
           <br />
-          Kennzahlen nach TrainingPeaks/Coggan-Standard, berechnet aus deinen FIT-Zeitreihen. Rein lokal, kein Server.
+          Kennzahlen nach TrainingPeaks/Coggan-Standard, berechnet aus deinen FIT-Zeitreihen. Auswertung lokal im
+          Browser, kein eigener Server. Externe Aufrufe nur bei Verbindung mit Intervals.icu.
         </footer>
       </div>
     </div>
