@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { C } from './components/ui';
+import { C, activeGlow, buttonStyle } from './components/ui';
 import Upload from './components/Upload';
 import Settings from './components/Settings';
 import IntervalsSync from './components/IntervalsSync';
@@ -49,11 +49,11 @@ export default function App() {
   };
 
   return (
-    <div style={{ background: C.bg, minHeight: '100vh', fontFamily: "'DM Sans', system-ui, sans-serif", color: C.ink }}>
+    <div style={{ minHeight: '100vh', fontFamily: "'DM Sans', system-ui, sans-serif", color: C.ink }}>
       <div style={{ maxWidth: 1000, margin: '0 auto', padding: '28px 22px 60px' }}>
         <header style={{ marginBottom: 22, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12 }}>
           <div>
-            <div style={{ fontSize: 13, color: C.teal, fontWeight: 700, letterSpacing: 0.3 }}>Trainingsanalyse</div>
+            <div style={{ fontSize: 13, color: C.accentText, fontWeight: 700, letterSpacing: 0.3 }}>Trainingsanalyse</div>
             <h1 style={{ margin: '2px 0 0', fontSize: 30, fontWeight: 800, letterSpacing: -0.5 }}>Athlete Dashboard</h1>
             <div style={{ fontSize: 13, color: C.sub, marginTop: 4 }}>
               {sessions.length
@@ -63,16 +63,7 @@ export default function App() {
           </div>
           <button
             onClick={() => setShowSettings((v) => !v)}
-            style={{
-              background: 'transparent',
-              border: `1px solid ${C.line}`,
-              borderRadius: 9,
-              color: C.ink,
-              padding: '9px 16px',
-              cursor: 'pointer',
-              fontSize: 13,
-              fontWeight: 600,
-            }}
+            style={buttonStyle}
           >
             ⚙ Einstellungen
           </button>
@@ -91,7 +82,7 @@ export default function App() {
           <div style={{ color: C.sub, padding: 40, textAlign: 'center' }}>Lade …</div>
         ) : (
           <>
-            <div style={{ display: 'flex', gap: 6, marginBottom: 22, background: '#634e59', padding: 5, borderRadius: 12, width: '100%' }}>
+            <div style={{ display: 'flex', gap: 6, marginBottom: 22, background: C.panel, border: `1px solid ${C.line}`, padding: 5, borderRadius: 18, width: '100%' }}>
               {TABS.map(([k, l]) => (
                 <button
                   key={k}
@@ -100,13 +91,13 @@ export default function App() {
                     flex: 1,
                     border: 'none',
                     cursor: 'pointer',
-                    padding: '9px 20px',
-                    borderRadius: 9,
+                    padding: '10px 8px',
+                    borderRadius: 13,
                     fontSize: 14,
                     fontWeight: 700,
-                    background: tab === k ? C.panel : 'transparent',
-                    color: tab === k ? C.ink : C.sub,
-                    boxShadow: tab === k ? '0 1px 4px rgba(0,0,0,0.18)' : 'none',
+                    background: 'transparent',
+                    color: C.sub,
+                    ...(tab === k && activeGlow),
                     transition: 'all .15s',
                   }}
                 >

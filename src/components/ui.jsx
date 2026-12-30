@@ -1,34 +1,89 @@
-// Gemeinsame Design-Bausteine, aus dem Prototyp (training-dashboard.jsx)
-// übernommen: dunkles Mauve/cremiges Gelb, Salbeigrün (Rad/Fitness),
-// Korallrosa (Lauf/Warnwerte).
+// Gemeinsame Design-Bausteine im Stil "Aurora Glass": dunkler Grund mit
+// Lichtflächen (index.css), halbtransparente Karten, Lila als leuchtender Akzent.
 
 import { useEffect, useRef, useState } from 'react';
 
+const VIOLET = '#9b6bff';
+const TURQUOISE = '#1fa3b8';
+const AMBER = '#d9822b';
+
 export const C = {
-  bg: '#765d69',
-  panel: '#856b76',
-  ink: '#fefad4',
-  sub: '#d8c9cf',
-  line: '#8f7580',
-  teal: '#a9cdbb',
-  tealDeep: '#8fb9a8',
-  tealLite: '#6f9585',
-  sand: '#e6b96a',
-  coral: '#f1828d',
-  run: '#f1828d',
-  cyc: '#a9cdbb',
+  panel: 'rgba(255,255,255,0.065)',
+  field: 'rgba(0,0,0,0.28)',
+  popover: 'rgba(29,22,48,0.94)',
+  ink: '#f4f0ff',
+  sub: '#b5abcf',
+  line: 'rgba(255,255,255,0.14)',
+  grid: 'rgba(255,255,255,0.08)',
+  accent: VIOLET,
+  accentText: '#c4b2ff',
+  accentDim: '#7b66b8',
+  amber: AMBER,
+  load: 'rgba(190,175,230,0.3)', // neutrale Balken hinter den Linien
+  good: '#6fd3b0',
+  warn: '#ff8095',
+  // Feste Farbe je Sportart bzw. Kennzahl
+  cyc: VIOLET,
+  run: TURQUOISE,
+  brick: AMBER,
+  fitness: VIOLET,
+  fatigue: TURQUOISE,
+  form: AMBER,
 };
 
-export const ZONE_COLORS = ['#5f7a6b', '#8fb9a8', '#c4dcd1', '#e6b96a', '#f1828d'];
+// Eine Farbe, von dunkel (locker) nach hell (intensiv)
+export const ZONE_COLORS = ['#4b3a7d', '#6549ad', '#8460dc', '#a98bff', '#ddd0ff'];
 export const ZONE_LABELS = ['Z1 Erholung', 'Z2 Grundlage', 'Z3 Tempo', 'Z4 Schwelle', 'Z5 VO2max'];
 
-export const tipStyle = {
+const glass = {
   background: C.panel,
   border: `1px solid ${C.line}`,
+  borderRadius: 20,
+  boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.12), 0 12px 40px rgba(0,0,0,0.35)',
+};
+
+const heroGlow = {
+  borderColor: 'rgba(170,125,255,0.5)',
+  background: 'linear-gradient(120deg, rgba(124,77,255,0.34), rgba(124,77,255,0.1))',
+  boxShadow: `${glass.boxShadow}, 0 0 34px rgba(145,90,255,0.28)`,
+};
+
+export const activeGlow = {
+  background: 'linear-gradient(135deg, #7440f5, #964aff)',
+  color: '#fff',
+  boxShadow: '0 0 24px rgba(145,90,255,0.55)',
+};
+
+export const buttonStyle = {
+  background: C.panel,
+  border: `1px solid ${C.line}`,
+  borderRadius: 12,
+  color: C.ink,
+  padding: '9px 16px',
+  cursor: 'pointer',
+  fontSize: 13,
+  fontWeight: 600,
+};
+
+export const primaryButtonStyle = { ...buttonStyle, ...activeGlow, borderColor: 'transparent', fontWeight: 700 };
+
+export const inputStyle = {
+  background: C.field,
+  border: `1px solid ${C.line}`,
   borderRadius: 10,
+  color: C.ink,
+  padding: '8px 10px',
+  fontSize: 14,
+};
+
+export const tipStyle = {
+  background: C.popover,
+  border: `1px solid ${C.line}`,
+  borderRadius: 12,
   fontSize: 12.5,
   color: C.ink,
   padding: '8px 10px',
+  boxShadow: '0 8px 24px rgba(0,0,0,0.45)',
 };
 
 export function fmtPace(p) {
@@ -93,9 +148,10 @@ export function InfoIcon({ text }) {
             [align]: 0,
             zIndex: 20,
             width: INFO_POPOVER_WIDTH,
-            background: C.bg,
+            background: C.popover,
+            backdropFilter: 'blur(14px)',
             border: `1px solid ${C.line}`,
-            borderRadius: 8,
+            borderRadius: 12,
             padding: '8px 10px',
             fontSize: 11.5,
             color: C.ink,
@@ -110,26 +166,42 @@ export function InfoIcon({ text }) {
   );
 }
 
-export function Stat({ label, value, unit, hint, accent, info }) {
+/** `accent` färbt den Leuchtpunkt, `hero` hebt die wichtigste Kachel hervor. */
+export function Stat({ label, value, unit, hint, accent, info, hero = false, warn = false }) {
   return (
-    <div style={{ background: C.panel, borderRadius: 14, padding: '16px 18px', border: `1px solid ${C.line}`, flex: 1, minWidth: 130, position: 'relative' }}>
+    <div style={{ ...glass, ...(hero && heroGlow), padding: '16px 18px', flex: 1, minWidth: 130, position: 'relative' }}>
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 6, marginBottom: 6 }}>
-        <div style={{ fontSize: 12.5, color: C.sub, fontWeight: 600 }}>{label}</div>
+        <div style={{ fontSize: 12.5, color: C.sub, fontWeight: 600 }}>
+          {accent && (
+            <span
+              style={{
+                display: 'inline-block',
+                width: 8,
+                height: 8,
+                marginRight: 7,
+                borderRadius: '50%',
+                background: accent,
+                boxShadow: `0 0 10px ${accent}`,
+              }}
+            />
+          )}
+          {label}
+        </div>
         <InfoIcon text={info} />
       </div>
-      <div style={{ fontSize: 28, fontWeight: 700, color: accent || C.ink, lineHeight: 1 }}>
+      <div style={{ fontSize: 28, fontWeight: 700, color: C.ink, lineHeight: 1, textShadow: hero ? '0 0 22px rgba(165,115,255,0.9)' : 'none' }}>
         {value ?? '–'}
         <span style={{ fontSize: 14, fontWeight: 600, color: C.sub, marginLeft: 3 }}>{unit}</span>
       </div>
-      {hint && <div style={{ fontSize: 11.5, color: C.sub, marginTop: 6 }}>{hint}</div>}
+      {hint && <div style={{ fontSize: 11.5, color: warn ? C.warn : C.sub, marginTop: 6 }}>{hint}</div>}
     </div>
   );
 }
 
 export function Panel({ title, note, children, right }) {
   return (
-    <div style={{ background: C.panel, borderRadius: 16, padding: 20, border: `1px solid ${C.line}`, marginBottom: 18 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 4 }}>
+    <div style={{ ...glass, padding: 20, marginBottom: 18 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: '4px 16px', marginBottom: 4 }}>
         <h3 style={{ margin: 0, fontSize: 16, color: C.ink, fontWeight: 700 }}>{title}</h3>
         {right}
       </div>
@@ -143,14 +215,19 @@ export function ZoneBar({ seconds, showLegend = true }) {
   const total = seconds.reduce((a, b) => a + b, 0) || 1;
   return (
     <div>
-      <div style={{ display: 'flex', height: 26, borderRadius: 8, overflow: 'hidden', border: `1px solid ${C.line}` }}>
+      <div style={{ display: 'flex', gap: 2, height: 20 }}>
         {seconds.map(
           (s, i) =>
             s > 0 && (
               <div
                 key={i}
                 title={`${ZONE_LABELS[i]}: ${Math.round((s / total) * 100)}%`}
-                style={{ width: `${(s / total) * 100}%`, background: ZONE_COLORS[i] }}
+                style={{
+                  flex: `${s} 0 0`,
+                  borderRadius: 4,
+                  background: ZONE_COLORS[i],
+                  boxShadow: i >= 3 ? `0 0 12px ${ZONE_COLORS[i]}80` : 'none',
+                }}
               />
             )
         )}
@@ -192,7 +269,7 @@ export const Legend = ({ c, t }) => (
 
 export function MiniSport({ label, n, tss, hrs, km, color, info }) {
   return (
-    <div style={{ flex: 1, borderRadius: 12, border: `1px solid ${C.line}`, padding: 14, borderLeft: `4px solid ${color}`, position: 'relative' }}>
+    <div style={{ flex: 1, borderRadius: 14, background: 'rgba(255,255,255,0.03)', border: `1px solid ${C.line}`, padding: 14, borderLeft: `3px solid ${color}`, position: 'relative' }}>
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 6, marginBottom: 8 }}>
         <div style={{ fontWeight: 700, color: C.ink }}>{label}</div>
         <InfoIcon text={info} />

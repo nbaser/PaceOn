@@ -50,7 +50,7 @@ export default function Running({ sessions }) {
               : '–'
           }
           hint="höher = besser"
-          accent={C.sand}
+          accent={C.amber}
           info="Efficiency Factor (Pace/HF) – höhere Werte zeigen eine bessere aerobe Effizienz."
         />
         {bestDist && (
@@ -79,7 +79,7 @@ export default function Running({ sessions }) {
                 <span>
                   {s.startTime?.slice(0, 16).replace('T', ' ')} · {s.distanceKm} km · Pace {fmtPace(s.paceMinKm)}/km
                 </span>
-                <span style={{ color: hard > 40 ? C.coral : C.sub, fontWeight: 600 }}>{Math.round(hard)}% in Z4–Z5</span>
+                <span style={{ color: hard > 40 ? C.warn : C.sub, fontWeight: 600 }}>{Math.round(hard)}% in Z4–Z5</span>
               </div>
               <ZoneBar seconds={s.hrZoneSeconds} showLegend={false} />
             </div>
@@ -102,7 +102,7 @@ export default function Running({ sessions }) {
                     gap: 5,
                     fontSize: 12.5,
                     fontWeight: 700,
-                    color: Math.abs(paceTrend) < 0.02 ? C.sub : paceTrend < 0 ? C.teal : C.coral,
+                    color: Math.abs(paceTrend) < 0.02 ? C.sub : paceTrend < 0 ? C.good : C.warn,
                   }}
                 >
                   {Math.abs(paceTrend) < 0.02 ? '→' : paceTrend < 0 ? '▼' : '▲'} {fmtPace(Math.abs(paceTrend))} /km · 30 Tage
@@ -112,7 +112,7 @@ export default function Running({ sessions }) {
           >
             <ResponsiveContainer width="100%" height={200}>
               <LineChart data={effData} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
-                <CartesianGrid stroke={C.line} vertical={false} />
+                <CartesianGrid stroke={C.grid} vertical={false} />
                 <XAxis dataKey="d" tick={{ fontSize: 11, fill: C.sub }} />
                 <YAxis reversed domain={['dataMin - 0.3', 'dataMax + 0.3']} tick={{ fontSize: 11, fill: C.sub }} tickFormatter={fmtPace} />
                 <Tooltip contentStyle={tipStyle} formatter={(v) => `${fmtPace(v)} /km`} />
@@ -125,14 +125,14 @@ export default function Running({ sessions }) {
           <Panel title="Aerobe Effizienz" note="EF (Pace/HF) steigt und Entkopplung sinkt, wenn dein aerobes Fundament wächst. Negative Entkopplung = sehr gleichmäßig gelaufen.">
             <ResponsiveContainer width="100%" height={200}>
               <ComposedChart data={effData} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
-                <CartesianGrid stroke={C.line} vertical={false} />
+                <CartesianGrid stroke={C.grid} vertical={false} />
                 <XAxis dataKey="d" tick={{ fontSize: 11, fill: C.sub }} />
                 <YAxis yAxisId="l" tick={{ fontSize: 11, fill: C.sub }} />
                 <YAxis yAxisId="r" orientation="right" tick={{ fontSize: 11, fill: C.sub }} />
                 <Tooltip contentStyle={tipStyle} />
                 <ReferenceLine yAxisId="r" y={0} stroke={C.sub} strokeDasharray="3 3" />
-                <Bar yAxisId="r" dataKey="decoupling" name="Entkopplung %" fill={C.tealLite} radius={[4, 4, 0, 0]} maxBarSize={40} />
-                <Line yAxisId="l" dataKey="EF" name="Efficiency Factor" stroke={C.tealDeep} strokeWidth={2.5} dot={{ r: 4 }} />
+                <Bar yAxisId="r" dataKey="decoupling" name="Entkopplung %" fill={C.load} radius={[4, 4, 0, 0]} maxBarSize={40} />
+                <Line yAxisId="l" dataKey="EF" name="Efficiency Factor" stroke={C.run} strokeWidth={2.5} dot={{ r: 4 }} />
               </ComposedChart>
             </ResponsiveContainer>
           </Panel>

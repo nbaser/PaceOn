@@ -42,7 +42,7 @@ export default function Brick({ sessions }) {
         <Stat
           label="Brick-Einheiten"
           value={bricks.length}
-          accent={C.sand}
+          accent={C.brick}
           info="Anzahl erkannter Koppel-Einheiten (Rad direkt gefolgt von Lauf aus einer Datei)."
         />
         <Stat
@@ -61,7 +61,7 @@ export default function Brick({ sessions }) {
           label="Gesamt-TSS (Radanteil)"
           value={Math.round(totalTss)}
           hint="nur Rad-Segmente mit Leistungsdaten"
-          accent={C.tealDeep}
+          accent={C.cyc}
           info="Summierter TSS-Wert der Rad-Segmente aller Brick-Einheiten (nur wo Leistungsdaten vorliegen)."
         />
         {fastest && (
@@ -70,7 +70,7 @@ export default function Brick({ sessions }) {
             value={fmtPace(fastest.min)}
             unit="min"
             hint={shortDate(fastest.date)}
-            accent={C.sand}
+            accent={C.brick}
             info="Kürzeste Zeit zwischen Rad-Ende und Lauf-Start unter allen Brick-Einheiten."
           />
         )}
@@ -120,7 +120,7 @@ export default function Brick({ sessions }) {
           >
             <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap' }}>
               {bike && (
-                <div style={{ flex: 1, minWidth: 220, borderLeft: `4px solid ${C.cyc}`, paddingLeft: 12 }}>
+                <div style={{ flex: 1, minWidth: 220, borderLeft: `3px solid ${C.cyc}`, paddingLeft: 12 }}>
                   <div style={{ fontWeight: 700, color: C.ink, marginBottom: 6 }}>Rad</div>
                   <div style={{ fontSize: 13, color: C.sub, lineHeight: 1.8 }}>
                     {bike.durationMin} min · {bike.distanceKm} km
@@ -137,7 +137,7 @@ export default function Brick({ sessions }) {
                 </div>
               )}
               {run && (
-                <div style={{ flex: 1, minWidth: 220, borderLeft: `4px solid ${C.run}`, paddingLeft: 12 }}>
+                <div style={{ flex: 1, minWidth: 220, borderLeft: `3px solid ${C.run}`, paddingLeft: 12 }}>
                   <div style={{ fontWeight: 700, color: C.ink, marginBottom: 6 }}>Lauf</div>
                   <div style={{ fontSize: 13, color: C.sub, lineHeight: 1.8 }}>
                     {run.durationMin} min · {run.distanceKm} km · Pace {fmtPace(run.paceMinKm)}/km
@@ -158,11 +158,11 @@ export default function Brick({ sessions }) {
         <Panel title="Wechselzeiten" note="Zeit zwischen Rad-Ende und Lauf-Start je Brick-Einheit.">
           <ResponsiveContainer width="100%" height={180}>
             <LineChart data={transitionChartData} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
-              <CartesianGrid stroke={C.line} vertical={false} />
+              <CartesianGrid stroke={C.grid} vertical={false} />
               <XAxis dataKey="d" tick={{ fontSize: 11, fill: C.sub }} />
               <YAxis tick={{ fontSize: 11, fill: C.sub }} tickFormatter={(v) => `${Math.round(v)} min`} />
               <Tooltip contentStyle={tipStyle} formatter={(v) => [`${fmtPace(v)} min`, 'Wechselzeit']} />
-              <Line type="monotone" dataKey="min" name="Wechselzeit" stroke={C.sand} strokeWidth={2.5} dot={{ r: 4 }} />
+              <Line type="monotone" dataKey="min" name="Wechselzeit" stroke={C.brick} strokeWidth={2.5} dot={{ r: 4 }} />
             </LineChart>
           </ResponsiveContainer>
         </Panel>

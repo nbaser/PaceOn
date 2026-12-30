@@ -10,6 +10,45 @@ body,
   min-height: 100%;
 }
 
+html {
+  color-scheme: dark;
+  background: #0e0a18;
+}
+
+/* Lichtflächen hinter den Glaskarten. Verläufe statt blur(), damit das
+   Scrollen auch auf dem Handy flüssig bleibt. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(circle 620px at 8% 8%, rgba(106, 53, 255, 0.5), transparent),
+    radial-gradient(circle 620px at 100% 58%, rgba(177, 59, 255, 0.34), transparent),
+    radial-gradient(circle 560px at 40% 112%, rgba(36, 104, 216, 0.34), transparent);
+}
+
+:focus-visible {
+  outline: 2px solid #c4b2ff;
+  outline-offset: 2px;
+}
+
+/* Leuchtende Hauptlinie in Diagrammen */
+.glow .recharts-line-curve,
+.glow .recharts-area-curve,
+.glow > .recharts-curve {
+  filter: drop-shadow(0 0 6px rgba(155, 107, 255, 0.9));
+}
+
+.recharts-rectangle.recharts-tooltip-cursor {
+  fill: rgba(255, 255, 255, 0.06);
+}
+
+.recharts-curve.recharts-tooltip-cursor {
+  stroke: rgba(255, 255, 255, 0.25);
+}
+
 body {
   font-family: 'DM Sans', system-ui, -apple-system, sans-serif;
 }

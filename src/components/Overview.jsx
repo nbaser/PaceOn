@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import {
   LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid,
-  Tooltip, ResponsiveContainer, ReferenceLine, Cell, ComposedChart, PieChart, Pie,
+  Tooltip, ResponsiveContainer, ReferenceLine, Cell, ComposedChart, Area, PieChart, Pie,
 } from 'recharts';
 import { C, Stat, Panel, Legend, MiniSport, tipStyle, shortDate, Empty } from './ui';
 import { groupBricks } from '../metrics/brick';
@@ -38,14 +38,14 @@ export default function Overview({ sessions, pmc }) {
   const distribution = [
     { name: 'Rennrad', value: cyc.filter((s) => withinLastYear(s.date)).length, color: C.cyc },
     { name: 'Laufen', value: run.filter((s) => withinLastYear(s.date)).length, color: C.run },
-    { name: 'Brick', value: brickGroups.filter((g) => withinLastYear(g[0]?.date)).length, color: C.sand },
+    { name: 'Brick', value: brickGroups.filter((g) => withinLastYear(g[0]?.date)).length, color: C.brick },
   ].filter((d) => d.value > 0);
 
   const tsbState =
-    last.tsb < -30 ? ['Stark ermüdet', C.coral]
-    : last.tsb < -10 ? ['Produktive Belastung', C.teal]
-    : last.tsb < 5 ? ['Frisch', C.tealDeep]
-    : ['Sehr frisch / Formspitze', C.sand];
+    last.tsb < -30 ? 'Stark ermüdet'
+    : last.tsb < -10 ? 'Produktive Belastung'
+    : last.tsb < 5 ? 'Frisch'
+    : 'Sehr frisch / Formspitze';
 
   const maxRangeDays = Math.max(MIN_RANGE_DAYS, Math.min(MAX_RANGE_DAYS, pmc.length));
   const clampedRangeDays = Math.min(rangeDays, maxRangeDays);
@@ -58,21 +58,23 @@ export default function Overview({ sessions, pmc }) {
           label="Fitness (CTL)"
           value={last.ctl}
           hint="42-Tage-Belastung – dein Formaufbau"
-          accent={C.tealDeep}
+          accent={C.fitness}
+          hero
           info="Chronic Training Load – gleitender 42-Tage-Schnitt deiner Trainingsbelastung. Steigt stetig, wenn du dein aerobes Fundament ausbaust."
         />
         <Stat
           label="Ermüdung (ATL)"
           value={last.atl}
           hint="7-Tage-Belastung – akute Last"
-          accent={C.sand}
+          accent={C.fatigue}
           info="Acute Training Load – gleitender 7-Tage-Schnitt deiner Belastung. Zeigt die kurzfristige, akute Ermüdung."
         />
         <Stat
           label="Form (TSB)"
           value={last.tsb}
-          hint={tsbState[0]}
-          accent={tsbState[1]}
+          hint={tsbState}
+          warn={last.tsb < -30}
+          accent={C.form}
           info="Training Stress Balance = CTL − ATL. Negative Werte bedeuten produktive Belastung, stark negative Werte ein Übertrainings-Risiko."
         />
         <Stat
@@ -98,29 +100,35 @@ export default function Overview({ sessions, pmc }) {
               max={maxRangeDays}
               value={clampedRangeDays}
               onChange={(e) => setRangeDays(Number(e.target.value))}
-              style={{ width: 140, accentColor: C.tealDeep }}
+              style={{ width: 140, accentColor: C.accent }}
             />
           </div>
         }
       >
         <ResponsiveContainer width="100%" height={260}>
           <ComposedChart data={loadByDay} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
-            <CartesianGrid stroke={C.line} vertical={false} />
+            <defs>
+              <linearGradient id="fitness-fill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor={C.fitness} stopOpacity={0.38} />
+                <stop offset="100%" stopColor={C.fitness} stopOpacity={0} />
+              </linearGradient>
+            </defs>
+            <CartesianGrid stroke={C.grid} vertical={false} />
             <XAxis dataKey="d" tick={{ fontSize: 11, fill: C.sub }} interval="preserveStartEnd" />
             <YAxis tick={{ fontSize: 11, fill: C.sub }} />
             <Tooltip contentStyle={tipStyle} />
             <ReferenceLine y={0} stroke={C.sub} strokeDasharray="3 3" />
-            <Bar dataKey="load" name="Tages-Load" fill={C.tealLite} radius={[3, 3, 0, 0]} maxBarSize={16} />
-            <Line dataKey="ctl" name="Fitness (CTL)" stroke={C.tealDeep} strokeWidth={2.5} dot={false} />
-            <Line dataKey="atl" name="Ermüdung (ATL)" stroke={C.sand} strokeWidth={2} dot={false} />
-            <Line dataKey="tsb" name="Form (TSB)" stroke={C.coral} strokeWidth={2} strokeDasharray="5 3" dot={false} />
+            <Bar dataKey="load" name="Tages-Load" fill={C.load} radius={[3, 3, 0, 0]} maxBarSize={16} />
+            <Area className="glow" dataKey="ctl" name="Fitness (CTL)" stroke={C.fitness} strokeWidth={3} fill="url(#fitness-fill)" dot={false} />
+            <Line dataKey="atl" name="Ermüdung (ATL)" stroke={C.fatigue} strokeWidth={2} dot={false} />
+            <Line dataKey="tsb" name="Form (TSB)" stroke={C.form} strokeWidth={2} dot={false} />
           </ComposedChart>
         </ResponsiveContainer>
         <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', marginTop: 6, fontSize: 11.5, color: C.sub }}>
-          <Legend c={C.tealDeep} t="Fitness (CTL)" />
-          <Legend c={C.sand} t="Ermüdung (ATL)" />
-          <Legend c={C.coral} t="Form (TSB)" />
-          <Legend c={C.tealLite} t="Tages-Load" />
+          <Legend c={C.fitness} t="Fitness (CTL)" />
+          <Legend c={C.fatigue} t="Ermüdung (ATL)" />
+          <Legend c={C.form} t="Form (TSB)" />
+          <Legend c={C.load} t="Tages-Load" />
         </div>
       </Panel>
 
@@ -129,7 +137,7 @@ export default function Overview({ sessions, pmc }) {
           <Panel title="Sportart-Verteilung" note="Anzahl Einheiten der letzten 365 Tage, aufgeteilt auf Rad, Lauf und Brick.">
             <ResponsiveContainer width="100%" height={170}>
               <PieChart>
-                <Pie data={distribution} dataKey="value" nameKey="name" innerRadius={48} outerRadius={72} paddingAngle={3}>
+                <Pie data={distribution} dataKey="value" nameKey="name" innerRadius={48} outerRadius={72} paddingAngle={3} stroke="none">
                   {distribution.map((d, i) => (
                     <Cell key={i} fill={d.color} />
                   ))}
@@ -168,7 +176,7 @@ export default function Overview({ sessions, pmc }) {
                   tss={brick.tss}
                   hrs={brick.hrs}
                   km={brick.km}
-                  color={C.sand}
+                  color={C.brick}
                   info="Koppel-Einheiten aus Rad + Lauf (aus derselben Datei), Rad- und Laufanteil zusammen gezählt."
                 />
               )}
@@ -186,7 +194,7 @@ export default function Overview({ sessions, pmc }) {
                 }))}
                 margin={{ top: 4, right: 8, left: -22, bottom: 0 }}
               >
-                <CartesianGrid stroke={C.line} vertical={false} />
+                <CartesianGrid stroke={C.grid} vertical={false} />
                 <XAxis dataKey="d" tick={{ fontSize: 10, fill: C.sub }} />
                 <YAxis tick={{ fontSize: 11, fill: C.sub }} />
                 <Tooltip contentStyle={tipStyle} />

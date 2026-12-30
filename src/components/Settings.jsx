@@ -1,15 +1,7 @@
 import { useState } from 'react';
-import { C, Panel } from './ui';
+import { C, Panel, inputStyle, primaryButtonStyle } from './ui';
 
-const fieldStyle = {
-  background: C.bg,
-  border: `1px solid ${C.line}`,
-  borderRadius: 8,
-  color: C.ink,
-  padding: '8px 10px',
-  fontSize: 14,
-  width: 100,
-};
+const fieldStyle = { ...inputStyle, width: 100 };
 
 const labelStyle = { fontSize: 12.5, color: C.sub, marginBottom: 4, display: 'block', fontWeight: 600 };
 
@@ -52,19 +44,7 @@ export default function Settings({ athlete, onChange, onClose }) {
           <input style={fieldStyle} type="number" value={restHr} onChange={(e) => setRestHr(e.target.value)} />
         </div>
       </div>
-      <button
-        onClick={save}
-        style={{
-          background: C.tealDeep,
-          border: 'none',
-          borderRadius: 9,
-          color: '#2c3a34',
-          fontWeight: 700,
-          padding: '9px 18px',
-          cursor: 'pointer',
-          fontSize: 13.5,
-        }}
-      >
+      <button onClick={save} style={primaryButtonStyle}>
         Speichern
       </button>
     </Panel>

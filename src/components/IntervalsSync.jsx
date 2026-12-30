@@ -1,27 +1,10 @@
 import { useState } from 'react';
-import { C, Panel } from './ui';
+import { C, Panel, buttonStyle, inputStyle, primaryButtonStyle } from './ui';
 import { localDate } from '../sync/intervals';
 
-const buttonStyle = {
-  border: `1px solid ${C.line}`,
-  borderRadius: 9,
-  background: 'transparent',
-  color: C.ink,
-  fontWeight: 700,
-  padding: '9px 18px',
-  cursor: 'pointer',
-  fontSize: 13.5,
-};
-const primaryStyle = { ...buttonStyle, background: C.tealDeep, borderColor: C.tealDeep, color: '#2c3a34' };
-
 const labelStyle = { fontSize: 12.5, color: C.sub, marginBottom: 4, display: 'block', fontWeight: 600 };
-const inputStyle = {
-  background: C.bg,
-  border: `1px solid ${C.line}`,
-  borderRadius: 8,
-  color: C.ink,
-  padding: '8px 10px',
-  fontSize: 14,
+const fieldStyle = {
+  ...inputStyle,
   width: '100%',
   maxWidth: 320,
   boxSizing: 'border-box',
@@ -105,7 +88,7 @@ export default function IntervalsSync({ sync }) {
               value={input}
               disabled={busy}
               onChange={(e) => setInput(e.target.value)}
-              style={inputStyle}
+              style={fieldStyle}
             />
           </>
         )}
@@ -120,7 +103,7 @@ export default function IntervalsSync({ sync }) {
           value={startDate}
           disabled={busy || Boolean(sync.progress)}
           onChange={changeStartDate}
-          style={{ ...inputStyle, colorScheme: 'dark', marginBottom: connected ? 4 : 14 }}
+          style={{ ...fieldStyle, marginBottom: connected ? 4 : 14 }}
         />
         {connected && (
           <div style={{ fontSize: 12, color: C.sub, marginBottom: 14 }}>
@@ -128,7 +111,7 @@ export default function IntervalsSync({ sync }) {
           </div>
         )}
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          <button type="submit" disabled={busy} style={primaryStyle}>
+          <button type="submit" disabled={busy} style={primaryButtonStyle}>
             {busy ? 'Teste …' : connected ? 'Verbindung testen' : 'Testen und verbinden'}
           </button>
           {connected && (
@@ -137,7 +120,7 @@ export default function IntervalsSync({ sync }) {
             </button>
           )}
         </div>
-        <div role="status" style={{ marginTop: message ? 12 : 0, fontSize: 13, color: message?.ok ? C.teal : C.coral }}>
+        <div role="status" style={{ marginTop: message ? 12 : 0, fontSize: 13, color: message?.ok ? C.good : C.warn }}>
           {message?.text}
         </div>
       </form>

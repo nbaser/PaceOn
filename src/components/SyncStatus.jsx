@@ -1,4 +1,4 @@
-import { C } from './ui';
+import { C, buttonStyle } from './ui';
 
 function formatTime(ms) {
   const date = new Date(ms);
@@ -34,24 +34,14 @@ export default function SyncStatus({ sync }) {
 
   return (
     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 18, fontSize: 12.5 }}>
-      <span role="status" style={{ color: isWarning ? C.coral : C.sub }}>
+      <span role="status" style={{ color: isWarning ? C.warn : C.sub }}>
         {text}
       </span>
       <button
         type="button"
         disabled={Boolean(progress)}
         onClick={() => sync.sync({ full: true })}
-        style={{
-          background: 'transparent',
-          border: `1px solid ${C.line}`,
-          borderRadius: 9,
-          color: C.ink,
-          padding: '7px 14px',
-          cursor: progress ? 'default' : 'pointer',
-          opacity: progress ? 0.6 : 1,
-          fontSize: 12.5,
-          fontWeight: 600,
-        }}
+        style={{ ...buttonStyle, cursor: progress ? 'default' : 'pointer', opacity: progress ? 0.6 : 1 }}
       >
         Jetzt synchronisieren
       </button>

@@ -61,12 +61,13 @@ export default function Upload({ onImported }) {
         onDrop={onDrop}
         onClick={() => inputRef.current?.click()}
         style={{
-          border: `2px dashed ${dragOver ? C.teal : C.line}`,
-          borderRadius: 14,
+          border: `2px dashed ${dragOver ? C.accent : C.line}`,
+          borderRadius: 20,
           padding: '26px 20px',
           textAlign: 'center',
           cursor: 'pointer',
-          background: dragOver ? 'rgba(169,205,187,0.08)' : C.panel,
+          background: dragOver ? 'rgba(155,107,255,0.16)' : C.panel,
+          boxShadow: dragOver ? '0 0 34px rgba(145,90,255,0.35)' : 'none',
           color: C.sub,
           transition: 'all .15s',
         }}
@@ -85,7 +86,7 @@ export default function Upload({ onImported }) {
         />
       </div>
       {status && (
-        <div style={{ marginTop: 10, fontSize: 12.5, color: status.errors.length ? C.coral : C.sub }}>
+        <div style={{ marginTop: 10, fontSize: 12.5, color: status.errors.length ? C.warn : C.sub }}>
           {status.addedCount > 0 && <span>{status.addedCount} Session(en) importiert. </span>}
           {status.skippedCount > 0 && <span>{status.skippedCount} bereits vorhanden (übersprungen). </span>}
           {status.errors.map((e, i) => (
