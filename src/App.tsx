@@ -3,6 +3,7 @@ import type { Athlete, BodyMeasurement, Day, StoredSession } from './types';
 import { usePage, type Page } from './usePage';
 import { C, activeGlow, buttonStyle, fmtDate, headerButtonStyle } from './components/ui';
 import { UploadButton, UploadStatus } from './components/Upload';
+import { useToday } from './components/useToday';
 import { useFitUpload } from './components/useFitUpload';
 import Settings from './components/Settings';
 import IntervalsSync from './components/IntervalsSync';
@@ -11,6 +12,7 @@ import Overview from './components/Overview';
 import Cycling from './components/Cycling';
 import Running from './components/Running';
 import Brick from './components/Brick';
+import Strength from './components/Strength';
 import Sessions from './components/Sessions';
 import Backup from './components/Backup';
 import { ReleaseNotesPage, UpdateDialog } from './components/ReleaseNotes';
@@ -25,9 +27,8 @@ import type { Release } from './config/releaseNotes';
 import { latestValue } from './metrics/body';
 import { deriveSessions } from './metrics/deriveSession';
 import { computeDailyLoad, computePMC } from './metrics/load';
-import { localDay } from './metrics/utils';
 
-type Tab = 'overview' | 'sessions' | 'cycling' | 'running' | 'brick';
+type Tab = 'overview' | 'sessions' | 'cycling' | 'running' | 'brick' | 'strength';
 
 const TABS: [Tab, string][] = [
   ['overview', 'Übersicht'],
@@ -35,6 +36,7 @@ const TABS: [Tab, string][] = [
   ['cycling', 'Rennrad'],
   ['running', 'Laufen'],
   ['brick', 'Brick'],
+  ['strength', 'Kraft'],
 ];
 
 /** Eigene Seite neben dem Dashboard, mit Überschrift und Rückweg. */
@@ -53,7 +55,8 @@ function SubPage({ title, onBack, children }: { title: string; onBack: () => voi
 export default function App() {
   const { page, openPage } = usePage();
   const [tab, setTab] = useState<Tab>('overview');
-  const [openedId, setOpenedId] = useState<number | null>(null); // Einheit, die von der Übersicht aus geöffnet wurde
+  const [openedId, setOpenedId] = useState<number | null>(null); // Einheit, die von einem anderen Bereich aus geöffnet wurde
+  const [returnTab, setReturnTab] = useState<Tab>('overview');
   const [rawSessions, setRawSessions] = useState<StoredSession[]>([]);
   const [measurements, setMeasurements] = useState<BodyMeasurement[]>([]);
   const [athlete, setAthlete] = useState(loadAthlete);
@@ -81,7 +84,7 @@ export default function App() {
   const upload = useFitUpload(reload);
 
   const sessions = useMemo(() => deriveSessions(rawSessions, athlete), [rawSessions, athlete]);
-  const today = localDay(new Date());
+  const today = useToday();
   const dailyLoad = useMemo(() => computeDailyLoad(sessions), [sessions]);
   const pmc = useMemo(() => computePMC(dailyLoad, today), [dailyLoad, today]);
 
@@ -111,12 +114,13 @@ export default function App() {
 
   const openSession = (id: number) => {
     setOpenedId(id);
+    setReturnTab(tab);
     setTab('sessions');
   };
 
-  const returnToOverview = () => {
+  const returnFromSession = () => {
     setOpenedId(null);
-    setTab('overview');
+    setTab(returnTab);
     window.scrollTo(0, 0);
   };
 
@@ -191,8 +195,8 @@ export default function App() {
               weight={weight}
               today={today}
               onChange={updateAthlete}
-              onSaveWeight={async (weightKg) => {
-                await saveWeight(today, weightKg);
+              onSaveWeight={async (date, weightKg) => {
+                await saveWeight(date, weightKg);
                 await reloadMeasurements();
               }}
             />
@@ -256,12 +260,13 @@ export default function App() {
                 onDeleteMeasurement={removeMeasurement}
               />
             )}
-            {tab === 'sessions' && <Sessions sessions={sessions} today={today} onDelete={removeSession} initialOpenId={openedId} onReturn={returnToOverview} />}
+            {tab === 'sessions' && <Sessions sessions={sessions} today={today} onDelete={removeSession} initialOpenId={openedId} onReturn={returnFromSession} />}
             {tab === 'cycling' && (
               <Cycling sessions={sessions} athlete={athlete} weightKg={weight?.value ?? athlete.weightKg} today={today} onFtpChange={(ftp) => updateAthlete(addValues(athlete, today, { ftp }))} />
             )}
             {tab === 'running' && <Running sessions={sessions} zoneBounds={athlete.hrZones} today={today} />}
             {tab === 'brick' && <Brick sessions={sessions} />}
+            {tab === 'strength' && <Strength sessions={sessions} today={today} onOpenSession={openSession} />}
           </>
         )}
 

@@ -4,7 +4,7 @@ import {
   Tooltip, ReferenceLine, Cell, ComposedChart, Area, PieChart, Pie,
 } from 'recharts';
 import type { BodyMeasurement, DailyLoad, Day, DerivedSession, PmcDay } from '../types';
-import { C, Chart, Stat, Panel, Legend, MiniSport, tipStyle, shortDate, fmtLoad, Empty } from './ui';
+import { C, Chart, Stat, Panel, Legend, MiniSport, SPORT_COLORS, tipStyle, shortDate, fmtLoad, Empty } from './ui';
 import BodyTrends from './BodyTrends';
 import IntensityOverview from './IntensityOverview';
 import LatestRoute from './LatestRoute';
@@ -13,6 +13,7 @@ import PeriodOverview from './PeriodOverview';
 import { groupBricks } from '../metrics/brick';
 import { MIN_CTL_HISTORY_DAYS } from '../metrics/load';
 
+const SPORT_ICONS: Record<string, string> = { cycling: ' 🚲', running: ' 🏃', strength: ' 🏋️' };
 const DEFAULT_RANGE_DAYS = 10;
 const MIN_RANGE_DAYS = 7;
 const MAX_RANGE_DAYS = 180;
@@ -51,6 +52,7 @@ export default function Overview({
   const inBrick = new Set(brickGroups.flat());
   const cyc = sessions.filter((s) => s.sport === 'cycling' && !inBrick.has(s));
   const run = sessions.filter((s) => s.sport === 'running' && !inBrick.has(s));
+  const strength = sessions.filter((s) => s.sport === 'strength');
   const brick = {
     n: brickGroups.length,
     tss: brickGroups.reduce((a, g) => a + g.reduce((b, s) => b + (s.loadValue || 0), 0), 0),
@@ -66,6 +68,7 @@ export default function Overview({
     { name: 'Rennrad', value: cyc.filter((s) => withinLastYear(s.date)).length, color: C.cyc },
     { name: 'Laufen', value: run.filter((s) => withinLastYear(s.date)).length, color: C.run },
     { name: 'Brick', value: brickGroups.filter((g) => withinLastYear(g[0].date)).length, color: C.brick },
+    { name: 'Kraft', value: strength.filter((s) => withinLastYear(s.date)).length, color: C.strength },
   ].filter((d) => d.value > 0);
 
   const tsbState =
@@ -113,7 +116,7 @@ export default function Overview({
           value={Math.round(totTss)}
           unit="Punkte"
           hint={`${sessions.length} Einheiten · ${totHrs.toFixed(1)} h`}
-          info="Summe über alle Einheiten. 100 Punkte entsprechen einer Stunde an der Schwelle – beim Rad aus der Leistung (TSS), bei Läufen und Fahrten ohne Leistungsmesser aus der Herzfrequenz (hrTSS)."
+          info="Summe über alle Einheiten. 100 Punkte entsprechen einer Stunde an der Schwelle – beim Rad aus der Leistung (TSS), bei Läufen, Krafttraining und Fahrten ohne Leistungsmesser aus der Herzfrequenz (hrTSS)."
         />
       </div>
 
@@ -175,7 +178,7 @@ export default function Overview({
 
         <IntensityOverview sessions={sessions} today={today} />
 
-        <Panel title="Sportart-Verteilung" note="Anzahl Einheiten der letzten 365 Tage, aufgeteilt auf Rad, Lauf und Brick.">
+        <Panel title="Sportart-Verteilung" note="Anzahl Einheiten der letzten 365 Tage, aufgeteilt nach Sportart. Brick zählt Rad und Lauf als eine Einheit.">
           <Chart height={170}>
             <PieChart>
               <Pie data={distribution} dataKey="value" nameKey="name" innerRadius={48} outerRadius={72} paddingAngle={3} stroke="none">
@@ -221,13 +224,23 @@ export default function Overview({
                 info="Koppel-Einheiten aus Rad + Lauf (Lauf beginnt höchstens 15 Minuten nach dem Rad), Rad- und Laufanteil zusammen gezählt."
               />
             )}
+            {strength.length > 0 && (
+              <MiniSport
+                label="Kraft"
+                n={strength.length}
+                tss={strength.reduce((a, s) => a + (s.loadValue || 0), 0)}
+                hrs={strength.reduce((a, s) => a + s.durationMin, 0) / 60}
+                color={C.strength}
+                info="Alle Krafteinheiten. Die Punkte stammen aus der Herzfrequenz und unterschätzen die Belastung der Muskeln."
+              />
+            )}
           </div>
         </Panel>
         <Panel title="Load pro Einheit" note="Trainingsbelastung je Einheit, 100 Punkte = eine Stunde an der Schwelle.">
           <Chart height={150}>
             <BarChart
               data={sessions.map((s) => ({
-                d: shortDate(s.date) + (s.sport === 'cycling' ? ' 🚲' : ' 🏃'),
+                d: shortDate(s.date) + (SPORT_ICONS[s.sport] ?? ''),
                 tss: s.loadValue || 0,
                 sport: s.sport,
                 text: fmtLoad(s),
@@ -240,7 +253,7 @@ export default function Overview({
               <Tooltip contentStyle={tipStyle} formatter={(_v: number, name: string, item) => [item.payload.text, name]} />
               <Bar dataKey="tss" name="Load" radius={[4, 4, 0, 0]} maxBarSize={40}>
                 {sessions.map((s, i) => (
-                  <Cell key={i} fill={s.sport === 'cycling' ? C.cyc : C.run} />
+                  <Cell key={i} fill={SPORT_COLORS[s.sport] ?? C.sub} />
                 ))}
               </Bar>
             </BarChart>

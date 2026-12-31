@@ -10,6 +10,18 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.3.0',
+    date: '2026-12-31',
+    summary: 'Krafttraining mit eigenem Bereich, und Gewicht lässt sich für frühere Tage nachtragen.',
+    items: [
+      ['Neuer Bereich „Kraft“', 'Rechts neben Brick siehst du Sätze je Woche, bewegtes Gewicht, Satzpausen und die Übungen, die deine Uhr erkannt hat.'],
+      ['Jeder Satz im Detail', 'Die Detailansicht einer Krafteinheit zeigt Wiederholungen, Gewicht, Dauer und Pause je Satz, dazu den Verlauf der Herzfrequenz.'],
+      ['Krafttraining zählt mit', 'Krafteinheiten fließen in Fitness, Ermüdung, Form und Umfang ein. Ihre Belastung stammt aus der Herzfrequenz und fällt deshalb eher niedrig aus.'],
+      ['Import von Intervals.icu', 'Der Sync lädt jetzt auch Krafttraining. Bisher übersprungene Einheiten ab deinem Startdatum holt er einmalig nach.'],
+      ['Gewicht nachtragen', 'In den Einstellungen wählst du zum Gewicht jetzt auch den Tag, voreingestellt ist heute. Alle Körperwerte früherer Tage trägst du in der Übersicht über + ein.'],
+    ],
+  },
+  {
     version: '1.2.0',
     date: '2026-12-31',
     summary: 'Körperwerte im Verlauf und eigene Seiten für Einstellungen und Neuerungen.',

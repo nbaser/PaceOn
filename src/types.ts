@@ -27,6 +27,16 @@ export interface Lap {
   avgHr: number | null;
 }
 
+/** Ein Satz im Krafttraining; `t` ist der Beginn in Sekunden seit dem Start der Einheit. */
+export interface StrengthSet {
+  t: number;
+  durationSec: number | null;
+  reps: number | null;
+  weightKg: number | null;
+  /** FIT-Kategorie wie 'squat'; null, wenn die Uhr die Übung nicht kennt. */
+  exercise: string | null;
+}
+
 /** Einheit, wie sie in der Datenbank und im Backup liegt. */
 export interface RawSession {
   id?: number;
@@ -52,6 +62,8 @@ export interface RawSession {
   avgCadenceRaw?: number | null;
   hrZoneSecondsRaw?: number[];
   laps?: Lap[];
+  /** Nur bei Krafttraining. */
+  sets?: StrengthSet[];
   records: ActivityRecord[];
 }
 
@@ -143,6 +155,7 @@ export type LoadMethod = 'TSS' | 'hrTSS';
 interface SessionBase {
   id: number;
   sourceFile: string;
+  /** Wie in der Datei, außer 'strength' für Krafttraining. */
   sport: string;
   subSport?: string;
   date: Day;
@@ -188,6 +201,14 @@ interface RunMetrics {
   avgEstimatedRunPower: number | null;
 }
 
+export interface StrengthMetrics {
+  sets: StrengthSet[];
+  totalReps: number;
+  /** Summe aus Wiederholungen × Gewicht; null, wenn kein Satz ein Gewicht hat. */
+  volumeKg: number | null;
+  avgRestSec: number | null;
+}
+
 interface TrendMetrics {
   hrZoneValues: (number | null)[];
   ef: number | null;
@@ -195,7 +216,7 @@ interface TrendMetrics {
 }
 
 /** Einheit mit allen berechneten Kennzahlen; je nach Sportart fehlen einzelne. */
-export type DerivedSession = SessionBase & Partial<PowerMetrics & RunMetrics & TrendMetrics>;
+export type DerivedSession = SessionBase & Partial<PowerMetrics & RunMetrics & StrengthMetrics & TrendMetrics>;
 
 /** Fahrt mit Leistungsdaten. */
 export type PowerRide = SessionBase & PowerMetrics & TrendMetrics;

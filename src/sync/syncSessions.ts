@@ -2,9 +2,9 @@
 // Aktivitäten nacheinander laden und über denselben Parser wie der manuelle
 // Upload importieren.
 
-import type { Day, ImportCounts, SyncOutcome, SyncStatusEntry } from '../types';
+import type { Day, ImportCounts, ParsedSession, SyncOutcome, SyncStatusEntry } from '../types';
 import { localDay } from '../metrics/utils';
-import { IMPORT_VERSION } from '../parsing/normalize';
+import { IMPORT_VERSION, isStrength } from '../parsing/normalize';
 import { getSyncStatuses, setSyncStatus } from '../store/db';
 import { importFit } from '../store/fitImport';
 import { IntervalsError, downloadFit, listActivities, type IntervalsActivity } from './intervals';
@@ -16,7 +16,7 @@ const OVERLAP_DAYS = 7; // fängt verspätete Uploads auf
 const AUTO_INTERVAL_MS = 15 * 60 * 1000;
 // Strava-Aktivitäten liefert die API nur als leere Hülle.
 const SOURCES = ['ZEPP', 'UPLOAD'];
-const SPORTS = ['cycling', 'running'];
+const isSupported = (s: ParsedSession) => s.sport === 'cycling' || s.sport === 'running' || isStrength(s);
 
 export interface SyncState {
   startDate: Day;
@@ -65,9 +65,12 @@ export function isAutoSyncDue({ lastAttemptAt }: SyncState) {
   return !lastAttemptAt || Math.abs(Date.now() - lastAttemptAt) >= AUTO_INTERVAL_MS;
 }
 
-/** Fehlgeschlagen, mit einer älteren Import-Version oder noch ohne Ablage der Originaldatei geladen. */
+/**
+ * Fehlgeschlagen, mit einer älteren Import-Version geladen oder übersprungen (neuere
+ * Versionen kennen mehr Sportarten) oder noch ohne Ablage der Originaldatei.
+ */
 function needsImport({ status, importVersion, fileStored }: SyncStatusEntry) {
-  return status === 'failed' || (status === 'done' && ((importVersion ?? 1) < IMPORT_VERSION || !fileStored));
+  return status === 'failed' || (importVersion ?? 1) < IMPORT_VERSION || (status === 'done' && !fileStored);
 }
 
 function oldestDate({ startDate, lastSyncAt }: SyncOptions['state'], statuses: SyncStatusEntry[], full: boolean) {
@@ -83,7 +86,7 @@ function oldestDate({ startDate, lastSyncAt }: SyncOptions['state'], statuses: S
 async function importActivity(apiKey: string, activity: IntervalsActivity): Promise<{ status: SyncOutcome; added?: number; updated?: number }> {
   if (activity.file_type && activity.file_type !== 'fit') return { status: 'skipped' };
   const buffer = await downloadFit(apiKey, activity.id);
-  const imported = await importFit(buffer, `intervals-${activity.id}.fit`, { sports: SPORTS, fromSync: true });
+  const imported = await importFit(buffer, `intervals-${activity.id}.fit`, { accepts: isSupported, fromSync: true });
   if (!imported) return { status: 'skipped' };
   return { status: 'done', added: imported.added, updated: imported.updated };
 }

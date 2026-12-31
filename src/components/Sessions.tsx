@@ -1,16 +1,17 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Day, DerivedSession } from '../types';
-import { C, Empty, Panel, Segmented, SPORT_COLORS, buttonStyle, fmtDateTime, fmtDuration, fmtLoad, fmtPace, sportLabel } from './ui';
+import { C, Empty, Panel, Segmented, SPORT_COLORS, buttonStyle, fmtDateTime, fmtDuration, fmtKg, fmtLoad, fmtPace, sportLabel } from './ui';
 import SessionDetail from './SessionDetail';
 import { addDays } from '../metrics/utils';
 
 const PAGE_SIZE = 50;
-type SportFilter = 'all' | 'cycling' | 'running';
+type SportFilter = 'all' | 'cycling' | 'running' | 'strength';
 
 const SPORTS: [SportFilter, string][] = [
   ['all', 'Alle'],
   ['cycling', 'Rad'],
   ['running', 'Lauf'],
+  ['strength', 'Kraft'],
 ];
 const PERIODS: [number, string][] = [
   [30, '30 Tage'],
@@ -21,6 +22,9 @@ const PERIODS: [number, string][] = [
 
 const intensity = (s: DerivedSession) => {
   if (s.sport === 'running') return `${fmtPace(s.paceMinKm)} /km`;
+  if (s.sport === 'strength') {
+    return [s.sets?.length && `${s.sets.length} Sätze`, s.volumeKg && fmtKg(s.volumeKg)].filter(Boolean).join(' · ');
+  }
   return s.np ? `NP ${s.np} W` : null;
 };
 

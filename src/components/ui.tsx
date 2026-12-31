@@ -28,6 +28,7 @@ export const C = {
   cyc: VIOLET,
   run: TURQUOISE,
   brick: AMBER,
+  strength: '#c93f6e',
   fitness: VIOLET,
   fatigue: TURQUOISE,
   form: AMBER,
@@ -131,14 +132,17 @@ export function fmtDuration(min: number) {
 
 const METHOD_LABELS: Record<LoadMethod, string> = { TSS: 'aus Leistung', hrTSS: 'aus Herzfrequenz' };
 
+/** Gewicht in kg mit höchstens einer Nachkommastelle */
+export const fmtKg = (kg: number) => `${kg.toLocaleString('de-DE', { maximumFractionDigits: 1 })} kg`;
+
 /** Belastung einer Einheit samt Berechnungsmethode. */
 export function fmtLoad({ loadValue, loadMethod }: Pick<DerivedSession, 'loadValue' | 'loadMethod'>) {
   if (loadValue == null || !loadMethod) return 'keine Belastung berechenbar';
   return `${loadValue} Punkte (${METHOD_LABELS[loadMethod]})`;
 }
 
-export const SPORT_COLORS: Record<string, string> = { cycling: C.cyc, running: C.run };
-const SPORT_LABELS: Record<string, string> = { cycling: 'Rad', running: 'Lauf', training: 'Training', swimming: 'Schwimmen', walking: 'Gehen', hiking: 'Wandern' };
+export const SPORT_COLORS: Record<string, string> = { cycling: C.cyc, running: C.run, strength: C.strength };
+const SPORT_LABELS: Record<string, string> = { cycling: 'Rad', running: 'Lauf', strength: 'Kraft', training: 'Training', swimming: 'Schwimmen', walking: 'Gehen', hiking: 'Wandern' };
 export const sportLabel = (sport: string) => SPORT_LABELS[sport] ?? 'Andere Sportart';
 
 const INFO_POPOVER_WIDTH = 200;
@@ -381,7 +385,8 @@ interface MiniSportProps {
   n: number;
   tss: number;
   hrs: number;
-  km: number;
+  /** Entfällt bei Sportarten ohne Strecke. */
+  km?: number;
   color: string;
   info: string;
 }
@@ -397,7 +402,7 @@ export function MiniSport({ label, n, tss, hrs, km, color, info }: MiniSportProp
         <div>{n} Einheiten</div>
         <div>{Math.round(tss)} Punkte gesamt</div>
         <div>
-          {hrs.toFixed(1)} h · {km.toFixed(1)} km
+          {hrs.toFixed(1)} h{km != null && ` · ${km.toFixed(1)} km`}
         </div>
       </div>
     </div>

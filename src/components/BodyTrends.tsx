@@ -104,7 +104,7 @@ function MeasurementDialog({ measurements, today, onSave, onDelete, onClose }: M
           style={{ ...inputStyle, width: 160 }}
         />
         <div style={{ minHeight: 18, margin: '6px 0 10px', fontSize: 12, color: C.sub }}>
-          {existing && 'Für diesen Tag gibt es schon Werte. Speichern überschreibt sie.'}
+          {existing ? 'Für diesen Tag gibt es schon Werte. Speichern überschreibt sie.' : 'Für frühere Messungen wählst du hier den Tag.'}
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 14, marginBottom: 16 }}>
           {BODY_KEYS.map((key) => (
@@ -162,6 +162,11 @@ export default function BodyTrends({ measurements, today, onSave, onDelete }: Bo
   const [adding, setAdding] = useState(false);
 
   const since = days ? addDays(today, -days + 1) : '';
+  const save = async (measurement: BodyMeasurement) => {
+    await onSave(measurement);
+    // Liegt der Eintrag vor dem gewählten Zeitraum, wäre er sonst nicht zu sehen.
+    if (measurement.date < since) setDays(measurement.date >= addDays(today, -364) ? 365 : 0);
+  };
   const visible = measurements.filter((m) => m.date >= since);
   const first = visible[0]?.date;
   const data = visible.map((m) => ({ ...m, x: daysBetween(first, m.date) }));
@@ -190,7 +195,7 @@ export default function BodyTrends({ measurements, today, onSave, onDelete }: Bo
         </div>
       }
     >
-      {adding && <MeasurementDialog measurements={measurements} today={today} onSave={onSave} onDelete={onDelete} onClose={() => setAdding(false)} />}
+      {adding && <MeasurementDialog measurements={measurements} today={today} onSave={save} onDelete={onDelete} onClose={() => setAdding(false)} />}
       {shown.length === 0 ? (
         <div style={{ fontSize: 13, color: C.sub }}>
           {measurements.length ? 'Keine Werte in diesem Zeitraum.' : 'Noch keine Werte. Trage mit + deine erste Messung ein.'}

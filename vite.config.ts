@@ -13,7 +13,7 @@ export default defineConfig({
       manifest: {
         name: 'Trainingsanalyse',
         short_name: 'Trainingsanalyse',
-        description: 'Lokale Analyse von Rennrad-, Lauf- und Brick-Trainings aus Amazfit/Zepp-FIT-Dateien.',
+        description: 'Lokale Analyse von Rennrad-, Lauf-, Brick- und Krafttrainings aus Amazfit/Zepp-FIT-Dateien.',
         theme_color: '#0e0a18',
         background_color: '#0e0a18',
         display: 'standalone',

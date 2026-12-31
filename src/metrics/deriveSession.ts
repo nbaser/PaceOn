@@ -10,6 +10,8 @@ import { efCycling, efRunning, decoupling } from './efficiency';
 import { paceMinPerKm, correctedCadence } from './running';
 import { bestTime, buildTrack, gradeAdjustedPace } from './track';
 import { valuesByHrZone } from './hrTrend';
+import { strengthMetrics } from './strength';
+import { isStrength } from '../parsing/normalize';
 import { athleteAt } from '../config/athlete';
 
 /** Bei stark wechselnder Leistung sagt die Entkopplung nichts über die Ausdauer. */
@@ -104,6 +106,10 @@ export function deriveSession(raw: StoredSession, athleteWithHistory: Athlete): 
       decoupling: decoupling(records, 'speedMs'),
       ...load(null, hrLoad),
     };
+  }
+
+  if (isStrength(raw)) {
+    return { ...base, sport: 'strength', ...strengthMetrics(raw.sets), ...load(null, hrLoad) };
   }
 
   return { ...base, ...load(null, hrLoad) };

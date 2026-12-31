@@ -1,10 +1,11 @@
 import { memo, useMemo, useState } from 'react';
 import { CartesianGrid, Line, LineChart, ReferenceArea, ReferenceLine, Tooltip, XAxis, YAxis } from 'recharts';
 import type { CurveKey, DerivedSession, TimelinePoint } from '../types';
-import { C, Chart, Panel, SPORT_COLORS, ZoneBar, buttonStyle, fmtDateTime, fmtDuration, fmtLoad, fmtPace, sportLabel, tipStyle } from './ui';
+import { C, Chart, Panel, SPORT_COLORS, ZoneBar, buttonStyle, fmtDateTime, fmtDuration, fmtKg, fmtLoad, fmtPace, fmtTime, sportLabel, tipStyle } from './ui';
 import RouteMap from './RouteMap';
 import SessionInsights from './SessionInsights';
 import Splits from './Splits';
+import StrengthSets from './StrengthSets';
 import { steadyHalves } from '../metrics/efficiency';
 import { DURABILITY_KJ } from '../metrics/power';
 import { hasRouteProfile, withDistance } from '../metrics/route';
@@ -57,6 +58,12 @@ function facts(s: DerivedSession): Fact[] {
       ['Steigungsbereinigt', s.gradeAdjustedPace ? `${fmtPace(s.gradeAdjustedPace)} /km` : null],
       ['Kadenz', unit(s.cadenceSpm, ' spm')],
       ['Ø Laufleistung (geschätzt)', unit(s.avgEstimatedRunPower, ' W')],
+    ],
+    strength: [
+      ['Sätze', unit(s.sets?.length || null, '')],
+      ['Wiederholungen', unit(s.totalReps || null, '')],
+      ['Bewegtes Gewicht', s.volumeKg ? fmtKg(s.volumeKg) : null],
+      ['Ø Satzpause', s.avgRestSec != null ? `${fmtTime(s.avgRestSec)} min` : null],
     ],
   };
   const tail: Fact[] = [
@@ -243,6 +250,8 @@ export default function SessionDetail({ session, sessions, onBack }: { session: 
       </div>
 
       <Splits session={session} />
+
+      {session.sport === 'strength' && <StrengthSets sets={session.sets ?? []} />}
 
       {(hasHrZones || session.pwZoneSeconds) && (
         <Panel title="Zonenverteilung">

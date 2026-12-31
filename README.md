@@ -1,6 +1,6 @@
 # Trainingsanalyse
 
-Eine lokale Web-App zur Analyse von Rennrad- und Lauftrainings aus
+Eine lokale Web-App zur Analyse von Rennrad-, Lauf- und Krafttrainings aus
 Amazfit/Zepp-FIT-Dateien. Fokus: Grundlagenaufbau (Base Training). Kein
 eigenes Backend: Auswertung und Speicherung laufen im Browser (IndexedDB).
 Optional lässt sich die App mit Intervals.icu verbinden, siehe unten.
@@ -75,11 +75,14 @@ aktualisiert.
 - **Wochenausblick** — passende Belastung für die laufende Woche als Faustregel
 - **Rennrad, Laufen, Brick** — Auswertungen je Sportart; Rad und Lauf gelten als
   Koppeleinheit, wenn der Lauf höchstens 15 Minuten nach dem Rad beginnt
+- **Krafttraining** — eigener Bereich mit Sätzen je Woche, bewegtem Gewicht, Satzpausen und
+  erkannten Übungen; in der Detailansicht jeder Satz mit Wiederholungen, Gewicht, Dauer und Pause
 - **Gemeinsame Belastungsskala** — 100 Punkte = eine Stunde an der Schwelle, aus
   der Leistung (TSS) oder der Herzfrequenz (hrTSS)
 - **Datensicherung** — Backup (Einheiten, FIT-Dateien, Körperwerte, Athletenwerte) herunterladen, zusammenführen oder ersetzen
 - **Körperwerte** — Gewicht, Körperfett, Muskel- und Wasseranteil in der Übersicht
-  eintragen und als Linien verfolgen, ein Eintrag je Tag
+  eintragen und als Linien verfolgen, ein Eintrag je Tag; voreingestellt ist heute, frühere
+  Tage lassen sich nachtragen
 - **Einstellungen** — eigene Seite mit Geburtsdatum (Alter), Geschlecht und Gewicht sowie
   FTP, Max-HF, Ruhe-HF und Schwellen-HF mit „gültig ab“-Datum; jede Einheit wird mit den
   Werten ihres Tages berechnet
@@ -88,12 +91,30 @@ aktualisiert.
 - **FTP-Realitätscheck** — vergleicht die FTP mit der besten 20-Minuten-Leistung
   der letzten 90 Tage
 
+## Krafttraining: was die FIT-Dateien liefern
+
+Geprüft an einer Zepp-Datei, geladen über Intervals.icu:
+
+| Daten | Verwendung |
+| --- | --- |
+| Sätze mit Beginn, Dauer, Wiederholungen und Gewicht | Satzliste, bewegtes Gewicht (Wiederholungen × Gewicht), Pausen |
+| Übungskategorie | nur, wenn die Uhr die Übung erkannt hat; sonst steht dort „unknown“ |
+| Herzfrequenz je Sekunde | Verlauf, HF-Zonen, Belastung (hrTSS) |
+| Kalorien, Trainingseffekt | Detailansicht |
+
+- Als Krafttraining gilt `sport: training` mit `sub_sport: strength_training`. Der Sync überspringt andere
+  Trainingsarten wie Yoga.
+- Beim Beenden legt die Uhr einen leeren Satz an, er zählt nicht mit.
+- Sätze ohne eingetragenes Gewicht fehlen im bewegten Gewicht.
+- Die Belastung aus der Herzfrequenz unterschätzt, wie stark die Muskeln gefordert waren. „Locker oder
+  hart?“ wertet deshalb weiter nur Rad und Lauf aus.
+
 ## Intervals.icu verbinden (optional)
 
 Unter „Einstellungen → Automatischer Sync“ den persönlichen API-Key aus den
 Intervals.icu-Einstellungen („Developer Settings“) und das Startdatum eintragen
-(Standard: 90 Tage zurück). PaceOn lädt dann beim Öffnen neue Rad- und
-Laufeinheiten, höchstens alle 15 Minuten; „Jetzt synchronisieren“ prüft jederzeit
+(Standard: 90 Tage zurück). PaceOn lädt dann beim Öffnen neue Rad-, Lauf-
+und Krafteinheiten, höchstens alle 15 Minuten; „Jetzt synchronisieren“ prüft jederzeit
 den gesamten Zeitraum ab dem Startdatum. Andere Sportarten werden übersprungen,
 fehlgeschlagene Einheiten beim nächsten Sync erneut versucht.
 
@@ -158,6 +179,7 @@ src/
     load.ts               CTL/ATL/TSB (PMC), Belastungswarnung
     ftp.ts                FTP-Realitätscheck
     brick.ts              Koppeleinheiten erkennen
+    strength.ts           Krafttraining: Sätze, bewegtes Gewicht, Pausen
     periods.ts            Wochen- und Monatssummen
     timeline.ts           Zeitreihe für die Detailansicht
     body.ts               Körperwerte: neuester Wert, Alter
@@ -178,7 +200,8 @@ src/
     releaseNotes.ts       Release Notes je Version
   components/
     Overview.tsx, BodyTrends.tsx, PeriodOverview.tsx, Sessions.tsx, SessionDetail.tsx,
-    Cycling.tsx, FtpCheck.tsx, Running.tsx, Brick.tsx, Upload.tsx, Settings.tsx,
+    Cycling.tsx, FtpCheck.tsx, Running.tsx, Brick.tsx, Strength.tsx,
+    StrengthSets.tsx, Upload.tsx, Settings.tsx,
     Backup.tsx, IntervalsSync.tsx, SyncStatus.tsx, ReleaseNotes.tsx, useFitUpload.ts, ui.tsx
   types.ts                Datentypen der App
   usePage.ts              Seiten „Einstellungen“ und „Das ist neu“ (Adresse mit #)

@@ -74,10 +74,12 @@ export default function PeriodOverview({ sessions, dailyLoad, today }: { session
     title: `${fmtDate(p.start)} – ${fmtDate(p.end)}${p.incomplete ? ' (unvollständig)' : ''}`,
     cycling: p.cycling[metric],
     running: p.running[metric],
+    strength: p.strength[metric],
     incomplete: p.incomplete,
   }));
   const [beforeDone, done, current] = [periods.at(-3), periods.at(-2), periods.at(-1)];
   const names = NAMES[unit];
+  const hasStrength = metric !== 'km' && data.some((d) => d.strength > 0);
 
   const bar = (key: string, name: string, color: string, radius: [number, number, number, number]) => (
     <Bar dataKey={key} name={name} stackId="sport" fill={color} radius={radius} maxBarSize={34}>
@@ -115,12 +117,14 @@ export default function PeriodOverview({ sessions, dailyLoad, today }: { session
             formatter={(value: number, name: string) => [format[metric](value), name]}
           />
           {bar('cycling', 'Rad', C.cyc, [0, 0, 0, 0])}
-          {bar('running', 'Lauf', C.run, [4, 4, 0, 0])}
+          {bar('running', 'Lauf', C.run, hasStrength ? [0, 0, 0, 0] : [4, 4, 0, 0])}
+          {hasStrength && bar('strength', 'Kraft', C.strength, [4, 4, 0, 0])}
         </BarChart>
       </Chart>
       <div style={{ display: 'flex', gap: 16, marginTop: 6, fontSize: 11.5, color: C.sub }}>
         <Legend c={C.cyc} t="Rad" />
         <Legend c={C.run} t="Lauf" />
+        {hasStrength && <Legend c={C.strength} t="Kraft" />}
       </div>
     </Panel>
   );

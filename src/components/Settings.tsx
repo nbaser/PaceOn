@@ -25,17 +25,18 @@ interface ProfileFormProps {
   athlete: Athlete;
   weight: LatestValue | null;
   today: Day;
-  onSave: (profile: Pick<Athlete, 'birthDate' | 'sex'>, newWeightKg: number | null) => Promise<void>;
+  onSave: (profile: Pick<Athlete, 'birthDate' | 'sex'>, newWeight: { date: Day; kg: number } | null) => Promise<void>;
 }
 
 /** Geburtsdatum, Geschlecht und Gewicht. Das Gewicht ist die neueste Messung aus den Körperwerten. */
 function ProfileForm({ athlete, weight, today, onSave }: ProfileFormProps) {
-  const [draft, setDraft] = useState<{ birthDate?: string; sex?: Sex | ''; weight?: string }>({});
+  const [draft, setDraft] = useState<{ birthDate?: string; sex?: Sex | ''; weight?: string; weightDate?: Day }>({});
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const currentWeight = weight?.value ?? athlete.weightKg;
   const birthDate = draft.birthDate ?? athlete.birthDate ?? '';
   const sex = draft.sex ?? athlete.sex ?? '';
   const weightText = draft.weight ?? currentWeight?.toString() ?? '';
+  const weightDate = draft.weightDate ?? today;
   const change = (patch: typeof draft) => {
     setDraft({ ...draft, ...patch });
     setMessage(null);
@@ -43,18 +44,20 @@ function ProfileForm({ athlete, weight, today, onSave }: ProfileFormProps) {
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
-    const newWeight = weightText === '' || Number(weightText) === currentWeight ? null : Number(weightText);
+    // Ein selbst gewähltes Datum zählt als Eingabe, auch wenn das Gewicht gleich bleibt.
+    const isNew = weightText !== '' && (Number(weightText) !== currentWeight || weightDate !== today);
+    const newWeight = isNew ? { date: weightDate, kg: Number(weightText) } : null;
     try {
       await onSave({ birthDate: birthDate || null, sex: sex || null }, newWeight);
       setDraft({});
-      setMessage({ ok: true, text: 'Gespeichert.' });
+      setMessage({ ok: true, text: newWeight ? `Gespeichert. Gewicht eingetragen für den ${fmtDate(newWeight.date)}.` : 'Gespeichert.' });
     } catch (err) {
       setMessage({ ok: false, text: `Nicht gespeichert: ${errorText(err)}` });
     }
   };
 
   return (
-    <Panel title="Über dich" note="Ein geändertes Gewicht wird als Messung von heute in deine Körperwerte in der Übersicht eingetragen.">
+    <Panel title="Über dich" note="Ein geändertes Gewicht landet mit dem gewählten Datum in deinen Körperwerten in der Übersicht. Für frühere Messungen stellst du das Datum zurück.">
       <form onSubmit={save}>
         <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', marginBottom: 14 }}>
           <div>
@@ -82,7 +85,13 @@ function ProfileForm({ athlete, weight, today, onSave }: ProfileFormProps) {
               Gewicht (kg)
             </label>
             <input id="profile-weight" type="number" inputMode="decimal" step="any" min={20} max={400} value={weightText} onChange={(e) => change({ weight: e.target.value })} style={{ ...inputStyle, width: 110 }} />
-            {weight && <div style={{ fontSize: 11.5, color: C.sub, marginTop: 5 }}>vom {fmtDate(weight.date)}</div>}
+            {weight && <div style={{ fontSize: 11.5, color: C.sub, marginTop: 5 }}>neuestes vom {fmtDate(weight.date)}</div>}
+          </div>
+          <div>
+            <label style={labelStyle} htmlFor="profile-weight-date">
+              Gewogen am
+            </label>
+            <input id="profile-weight-date" type="date" required max={today} value={weightDate} onChange={(e) => change({ weightDate: e.target.value })} style={{ ...inputStyle, width: 160 }} />
           </div>
         </div>
         <button type="submit" style={primaryButtonStyle}>
@@ -272,7 +281,7 @@ function DatedValues({ athlete, onChange }: { athlete: Athlete; onChange: (athle
 
 interface SettingsProps extends Omit<ProfileFormProps, 'onSave'> {
   onChange: (athlete: Athlete) => void;
-  onSaveWeight: (weightKg: number) => Promise<void>;
+  onSaveWeight: (date: Day, weightKg: number) => Promise<void>;
 }
 
 /** Athleten-Einstellungen: Angaben zur Person und datierte Leistungswerte. */
@@ -283,8 +292,8 @@ export default function Settings({ athlete, weight, today, onChange, onSaveWeigh
         athlete={athlete}
         weight={weight}
         today={today}
-        onSave={async (profile, newWeightKg) => {
-          if (newWeightKg != null) await onSaveWeight(newWeightKg);
+        onSave={async (profile, newWeight) => {
+          if (newWeight) await onSaveWeight(newWeight.date, newWeight.kg);
           onChange({ ...athlete, ...profile });
         }}
       />

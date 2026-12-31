@@ -4,7 +4,7 @@
 
 import FitParser from 'fit-file-parser';
 import type { ParsedSession } from '../types.ts';
-import { normalizeSession, isSkippableSport, type FitSession } from './normalize.ts';
+import { normalizeSession, isSkippableSport, type FitSession, type FitSet } from './normalize.ts';
 
 type ParsedFit = Awaited<ReturnType<FitParser['parseAsync']>>;
 
@@ -28,14 +28,15 @@ export function parseFitBuffer(arrayBuffer: ArrayBuffer): Promise<ParsedFit> {
 
 /**
  * Liest den Inhalt einer .fit-Datei und liefert alle enthaltenen Sessions
- * (Rad/Lauf), normalisiert. 'transition'-Sessions (Koppeleinheiten) werden
+ * (Rad, Lauf, Kraft …), normalisiert. 'transition'-Sessions (Koppeleinheiten) werden
  * übersprungen.
  */
 export async function extractSessionsFromBuffer(buffer: ArrayBuffer, sourceName: string): Promise<ParsedSession[]> {
   const raw = await parseFitBuffer(buffer);
   // Das Paket typisiert Aufzählungen und Zahlen enger, als Zepp-Dateien sie liefern.
+  const sets = (raw.sets ?? []) as unknown as FitSet[];
   const sessions = ((raw.sessions ?? []) as unknown as FitSession[])
     .filter((s) => !isSkippableSport(s.sport))
-    .map((s) => normalizeSession(s, sourceName));
+    .map((s) => normalizeSession(s, sourceName, sets));
   return sessions;
 }

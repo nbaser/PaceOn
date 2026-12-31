@@ -57,7 +57,7 @@ export default function IntervalsSync({ sync }: { sync: IntervalsConnection }) {
   return (
     <Panel
       title="Automatischer Sync"
-      note="Lädt neue Rad- und Laufeinheiten beim Öffnen der App von Intervals.icu, höchstens alle 15 Minuten. Bereits vorhandene Einheiten werden nicht doppelt importiert."
+      note="Lädt neue Rad-, Lauf- und Krafteinheiten beim Öffnen der App von Intervals.icu, höchstens alle 15 Minuten. Bereits vorhandene Einheiten werden nicht doppelt importiert."
     >
       <form onSubmit={test}>
         {connected ? (

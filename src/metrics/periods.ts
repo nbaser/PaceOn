@@ -11,6 +11,7 @@ export interface Period {
   end: Day;
   cycling: Totals;
   running: Totals;
+  strength: Totals;
   total: Totals;
   incomplete: boolean;
 }
@@ -47,12 +48,13 @@ export function aggregatePeriods(
       end: addDays(nextPeriod(start, unit), -1),
       cycling: emptyTotals(),
       running: emptyTotals(),
+      strength: emptyTotals(),
       total: emptyTotals(),
     });
   }
   sessions.forEach((s) => {
     const period = byStart.get(periodStart(s.date, unit));
-    if (!period || (s.sport !== 'cycling' && s.sport !== 'running')) return;
+    if (!period || (s.sport !== 'cycling' && s.sport !== 'running' && s.sport !== 'strength')) return;
     [period[s.sport], period.total].forEach((t) => {
       t.hours += s.durationMin / 60;
       t.km += s.distanceKm || 0;

@@ -2,12 +2,12 @@
 // UI-unabhängiges Session-Format. Kapselt alle Zepp/Amazfit-Eigenheiten
 // aus PROJEKT-SPEC.md Abschnitt 6.
 
-import type { ActivityRecord, Lap, ParsedSession } from '../types.ts';
+import type { ActivityRecord, Lap, ParsedSession, RawSession, StrengthSet } from '../types.ts';
 
 // Erhöhen, sobald der Import mehr oder andere Felder speichert. Erneuter Upload
 // oder Sync aktualisiert dann Einheiten mit älterer Version.
-// 1 (oder fehlend): ohne Runden, GPS und Schrittlänge
-export const IMPORT_VERSION = 2;
+// 1 (oder fehlend): ohne Runden, GPS und Schrittlänge, 2: ohne Sätze im Krafttraining
+export const IMPORT_VERSION = 3;
 
 /** Rohe Session aus fit-file-parser, nur die hier genutzten Felder. */
 export interface FitSession {
@@ -53,10 +53,23 @@ interface FitRecord {
   step_length?: number;
 }
 
+/** Satz im Krafttraining. Sätze stehen in der Datei neben den Sessions, nicht darin. */
+export interface FitSet {
+  start_time?: Date | string;
+  duration?: number;
+  set_type?: string | number;
+  repetitions?: number;
+  weight?: number;
+  category?: (string | number | null)[];
+}
+
 /** Koppeleinheiten (Duathlon) enthalten eine 'transition'-Session dazwischen. */
 export function isSkippableSport(sport: string | undefined) {
   return sport === 'transition';
 }
+
+/** FIT kennt Krafttraining nur als Unterart von „training“, neben Yoga, Mobilität usw. */
+export const isStrength = (s: Pick<RawSession, 'sport' | 'subSport'>) => s.sport === 'training' && s.subSport === 'strength_training';
 
 function toIso(value: Date | string | undefined) {
   if (!value) return null;
@@ -107,12 +120,35 @@ function buildLaps(session: FitSession): Lap[] {
   }));
 }
 
+function buildSets(sets: FitSet[], startIso: string | null, endIso: string | null): StrengthSet[] {
+  if (!startIso) return [];
+  const startMs = Date.parse(startIso);
+  const endMs = endIso ? Date.parse(endIso) : Infinity;
+  return sets
+    .flatMap((set) => {
+      const ms = set.start_time ? new Date(set.start_time).getTime() : NaN;
+      if (set.set_type === 'rest' || !(ms >= startMs && ms <= endMs)) return [];
+      const exercise = set.category?.find((c) => typeof c === 'string' && c !== 'unknown');
+      return [
+        {
+          t: Math.round((ms - startMs) / 1000),
+          durationSec: set.duration ?? null,
+          reps: set.repetitions || null,
+          weightKg: set.weight || null, // laut FIT-Profil immer in kg
+          exercise: typeof exercise === 'string' ? exercise : null,
+        },
+      ];
+    })
+    .sort((a, b) => a.t - b.t);
+}
+
 /** Normalisiert eine einzelne rohe FIT-Session in unser Session-Format. */
-export function normalizeSession(rawSession: FitSession, sourceFileName: string): ParsedSession {
+export function normalizeSession(rawSession: FitSession, sourceFileName: string, sets: FitSet[] = []): ParsedSession {
   const startTime = toIso(rawSession.start_time);
   const endTime = toIso(rawSession.timestamp);
 
   const isRun = rawSession.sport === 'running';
+  const hasSets = isStrength({ sport: rawSession.sport ?? '', subSport: rawSession.sub_sport });
 
   return {
     importVersion: IMPORT_VERSION,
@@ -142,6 +178,7 @@ export function normalizeSession(rawSession: FitSession, sourceFileName: string)
     // siehe hrZoneSeconds in metrics/heartrate.js.
     hrZoneSecondsRaw: (rawSession.time_in_hr_zone ?? []).map((v) => v ?? 0),
     laps: buildLaps(rawSession),
+    ...(hasSets && { sets: buildSets(sets, startTime, endTime) }),
     records: buildRecordSeries(rawSession, startTime),
   };
 }
