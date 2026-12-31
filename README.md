@@ -60,7 +60,8 @@ aktualisiert.
   Lauf-Kadenz, fehlende Rad-Kadenz, fehlende `normalized_power`,
   Duathlon-`transition`-Sessions)
 - **Lokale Speicherung** — Dexie/IndexedDB, Duplikat-Erkennung über
-  Sportart und Startzeit (Toleranz 60 Sekunden)
+  Sportart und Startzeit (Toleranz 60 Sekunden). Die Original-FIT-Dateien werden
+  mitgespeichert; ändert ein Update das Import-Format, liest die App sie beim Start neu ein
 - **Übersicht** — Fitness, Ermüdung und Form (CTL/ATL/TSB) bis heute, Umfang je
   Woche und Monat, Hinweis bei zu schneller Steigerung
 - **Einheiten** — Liste mit Filter und Löschen, Detailansicht mit Verlauf von
@@ -76,7 +77,7 @@ aktualisiert.
   Koppeleinheit, wenn der Lauf höchstens 15 Minuten nach dem Rad beginnt
 - **Gemeinsame Belastungsskala** — 100 Punkte = eine Stunde an der Schwelle, aus
   der Leistung (TSS) oder der Herzfrequenz (hrTSS)
-- **Datensicherung** — Backup herunterladen, zusammenführen oder ersetzen
+- **Datensicherung** — Backup (Einheiten, FIT-Dateien, Athletenwerte) herunterladen, zusammenführen oder ersetzen
 - **Athleten-Einstellungen** — FTP, Max-HF, Ruhe-HF, Schwellen-HF und Gewicht mit
   „gültig ab“-Datum; jede Einheit wird mit den Werten ihres Tages berechnet
 - **FTP-Realitätscheck** — vergleicht die FTP mit der besten 20-Minuten-Leistung
@@ -101,6 +102,18 @@ fehlgeschlagene Einheiten beim nächsten Sync erneut versucht.
 `node scripts/intervals-check.mjs` prüft, in welchem Format und wie vollständig
 Intervals.icu die eigenen Einheiten liefert. Das Skript fragt den Key verdeckt
 ab, speichert nichts und gibt keine persönlichen Daten aus.
+
+## Wo die Daten liegen
+
+Einheiten und FIT-Dateien liegen in IndexedDB, Athletenwerte, API-Key und
+Sync-Einstellungen im `localStorage`. App-Updates ändern daran nichts, solange
+Datenbankname, Speicherschlüssel und Adresse gleich bleiben;
+`tests/persistence.test.js` sichert das ab. Die App bittet den Browser um
+dauerhaften Speicher, damit er bei Platzmangel nichts löscht.
+
+Der Speicher gehört zur Adresse: `localhost:5173`, `localhost:4173` und die
+GitHub-Pages-Seite haben jeweils eigene Daten. Umziehen geht per Backup. Gegen
+das Löschen der Website-Daten oder ein defektes Gerät hilft nur ein Backup.
 
 ## Technik
 
@@ -136,6 +149,8 @@ src/
     useIntervalsSync.js  React-Anbindung, automatischer Start
   store/
     db.js                 Dexie-Schema, CRUD, Duplikat-Erkennung
+    fitImport.js          FIT-Datei importieren, nach Updates neu einlesen
+    persistence.js        dauerhaften Speicher anfordern
     backup.js             Backup erstellen, prüfen, wiederherstellen
   config/
     athlete.js            FTP/HF-Konfiguration (localStorage)

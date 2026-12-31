@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { extractSessionsFromFile } from '../parsing/fitParser';
-import { saveSessions } from '../store/db';
+import { importFit } from '../store/fitImport';
 
 /** Importiert FIT-Dateien aus der Dateiauswahl oder per Drag & Drop irgendwo im Fenster. */
 export function useFitUpload(onImported) {
@@ -23,12 +22,12 @@ export function useFitUpload(onImported) {
       const errors = [];
       for (const file of files) {
         try {
-          const sessions = await extractSessionsFromFile(file);
-          if (!sessions.length) {
+          const imported = await importFit(await file.arrayBuffer(), file.name);
+          if (!imported) {
             errors.push(`${file.name}: keine auswertbare Session gefunden.`);
             continue;
           }
-          const { added, updated, skipped } = await saveSessions(sessions);
+          const { added, updated, skipped } = imported;
           addedCount += added;
           updatedCount += updated;
           skippedCount += skipped;

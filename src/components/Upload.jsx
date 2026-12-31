@@ -58,7 +58,7 @@ export function UploadStatus({ status }) {
     <div role="status" style={{ fontSize: 12.5, marginBottom: status ? 14 : 0, color: status?.errors.length ? C.warn : C.sub }}>
       {status?.addedCount > 0 && <span>{status.addedCount} Session(en) importiert. </span>}
       {status?.updatedCount > 0 && <span>{status.updatedCount} aktualisiert. </span>}
-      {status?.skippedCount > 0 && <span>{status.skippedCount} bereits vorhanden (übersprungen). </span>}
+      {status?.skippedCount > 0 && <span>{status.skippedCount} bereits vorhanden (Originaldatei gespeichert). </span>}
       {status?.errors.map((e, i) => (
         <div key={i}>{e}</div>
       ))}

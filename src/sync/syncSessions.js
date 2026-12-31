@@ -2,10 +2,10 @@
 // Aktivitäten nacheinander laden und über denselben Parser wie der manuelle
 // Upload importieren.
 
-import { extractSessionsFromBuffer } from '../parsing/fitParser';
 import { localDay } from '../metrics/utils';
 import { IMPORT_VERSION } from '../parsing/normalize';
-import { saveSessions, getSyncStatuses, setSyncStatus } from '../store/db';
+import { getSyncStatuses, setSyncStatus } from '../store/db';
+import { importFit } from '../store/fitImport';
 import { IntervalsError, downloadFit, listActivities } from './intervals';
 
 const STORAGE_KEY = 'trainingsanalyse:intervals-sync';
@@ -46,9 +46,9 @@ export function isAutoSyncDue({ lastAttemptAt }) {
   return !lastAttemptAt || Math.abs(Date.now() - lastAttemptAt) >= AUTO_INTERVAL_MS;
 }
 
-/** Fehlgeschlagen oder mit einer älteren Import-Version geladen. */
-function needsImport({ status, importVersion }) {
-  return status === 'failed' || (status === 'done' && (importVersion ?? 1) < IMPORT_VERSION);
+/** Fehlgeschlagen, mit einer älteren Import-Version oder noch ohne Ablage der Originaldatei geladen. */
+function needsImport({ status, importVersion, fileStored }) {
+  return status === 'failed' || (status === 'done' && ((importVersion ?? 1) < IMPORT_VERSION || !fileStored));
 }
 
 function oldestDate({ startDate, lastSyncAt }, statuses, full) {
@@ -64,12 +64,9 @@ function oldestDate({ startDate, lastSyncAt }, statuses, full) {
 async function importActivity(apiKey, activity) {
   if (activity.file_type && activity.file_type !== 'fit') return { status: 'skipped' };
   const buffer = await downloadFit(apiKey, activity.id);
-  const sessions = (await extractSessionsFromBuffer(buffer, `intervals-${activity.id}.fit`)).filter((s) =>
-    SPORTS.includes(s.sport)
-  );
-  if (!sessions.length) return { status: 'skipped' };
-  const { added, updated } = await saveSessions(sessions, { fromSync: true });
-  return { status: 'done', added, updated };
+  const imported = await importFit(buffer, `intervals-${activity.id}.fit`, { sports: SPORTS, fromSync: true });
+  if (!imported) return { status: 'skipped' };
+  return { status: 'done', added: imported.added, updated: imported.updated };
 }
 
 /**
@@ -104,6 +101,7 @@ export async function runSync({ apiKey, state, full, isCancelled, onProgress }) 
         activityId: activity.id,
         status,
         importVersion: IMPORT_VERSION,
+        fileStored: status === 'done',
         startDate: activity.start_date_local?.slice(0, 10) ?? null,
       });
     }

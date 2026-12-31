@@ -24,14 +24,10 @@ export function parseFitBuffer(arrayBuffer) {
 }
 
 /**
- * Liest eine .fit-Datei und liefert alle enthaltenen Sessions (Rad/Lauf),
- * normalisiert. 'transition'-Sessions (Koppeleinheiten) werden übersprungen.
+ * Liest den Inhalt einer .fit-Datei und liefert alle enthaltenen Sessions
+ * (Rad/Lauf), normalisiert. 'transition'-Sessions (Koppeleinheiten) werden
+ * übersprungen.
  */
-export async function extractSessionsFromFile(file) {
-  return extractSessionsFromBuffer(await file.arrayBuffer(), file.name);
-}
-
-/** Wie extractSessionsFromFile, für bereits geladene Inhalte (Sync). */
 export async function extractSessionsFromBuffer(buffer, sourceName) {
   const raw = await parseFitBuffer(buffer);
   const sessions = (raw.sessions || [])

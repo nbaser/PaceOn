@@ -13,6 +13,8 @@ import Sessions from './components/Sessions';
 import Backup from './components/Backup';
 import { checkBackupReminder } from './store/backup';
 import { deleteSession, getAllSessions } from './store/db';
+import { refreshOutdatedSessions } from './store/fitImport';
+import { requestPersistence } from './store/persistence';
 import { useIntervalsSync } from './sync/useIntervalsSync';
 import { addValues, loadAthlete, sanitizeAthlete, saveAthlete } from './config/athlete';
 import { deriveSessions } from './metrics/deriveSession';
@@ -39,6 +41,8 @@ export default function App() {
     const all = await getAllSessions();
     setRawSessions(all);
     setLoading(false);
+    // Nach einem Update mit neuem Import-Format: aus den gespeicherten Dateien neu einlesen.
+    if (await refreshOutdatedSessions(all)) setRawSessions(await getAllSessions());
   }, []);
 
   useEffect(() => {
@@ -54,9 +58,12 @@ export default function App() {
   const pmc = useMemo(() => computePMC(dailyLoad, today), [dailyLoad, today]);
 
   const [backupInfo, setBackupInfo] = useState(null); // { due, lastBackupAt }
+  const [persisted, setPersisted] = useState(null); // null = noch unbekannt oder nicht unterstützt
   const hasSessions = rawSessions.length > 0;
   useEffect(() => {
-    if (hasSessions) setBackupInfo(checkBackupReminder());
+    if (!hasSessions) return;
+    setBackupInfo(checkBackupReminder());
+    requestPersistence().then(setPersisted);
   }, [hasSessions]);
 
   const updateAthlete = (next) => {
@@ -129,7 +136,9 @@ export default function App() {
             <IntervalsSync sync={sync} />
             <Backup
               athlete={athlete}
-              sessionCount={sessions.length}
+              sessions={rawSessions}
+              uploadStatus={upload.status}
+              persisted={persisted}
               lastBackupAt={backupInfo?.lastBackupAt}
               onBackup={() => setBackupInfo(checkBackupReminder())}
               onRestored={handleRestored}

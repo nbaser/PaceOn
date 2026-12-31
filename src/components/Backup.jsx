@@ -1,6 +1,7 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { C, Panel, buttonStyle, fmtDate, primaryButtonStyle } from './ui';
 import { createBackup, markBackupDone, readBackup, restoreBackup } from '../store/backup';
+import { countSessionsWithFile } from '../store/db';
 
 const MODES = [
   ['merge', 'Zusammenführen', 'Fehlende Einheiten ergänzen. Vorhandene Einheiten und Athletenwerte bleiben, wie sie sind.'],
@@ -16,12 +17,23 @@ function download({ blob, fileName }) {
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
-export default function Backup({ athlete, sessionCount, lastBackupAt, onBackup, onRestored }) {
+export default function Backup({ athlete, sessions, uploadStatus, persisted, lastBackupAt, onBackup, onRestored }) {
+  const sessionCount = sessions.length;
   const inputRef = useRef(null);
+  const [fileCount, setFileCount] = useState(null);
   const [pending, setPending] = useState(null); // geprüftes, noch nicht eingespieltes Backup
   const [mode, setMode] = useState('merge');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState(null); // { ok, text }
+
+  // uploadStatus: Ein erneuter Upload kann nur die Originaldatei ergänzen.
+  useEffect(() => {
+    let active = true;
+    countSessionsWithFile(sessions).then((n) => active && setFileCount(n));
+    return () => {
+      active = false;
+    };
+  }, [sessions, uploadStatus]);
 
   const run = async (action) => {
     setBusy(true);
@@ -73,7 +85,20 @@ export default function Backup({ athlete, sessionCount, lastBackupAt, onBackup, 
       }`}
     >
       <p style={{ margin: '0 0 14px', fontSize: 12.5, color: C.sub, lineHeight: 1.6 }}>
-        Die Datei kann Gesundheits- und Standortdaten enthalten (Herzfrequenz, GPS-Strecken). Bewahre sie sicher auf. Der
+        App-Updates lassen deine Daten unberührt.
+        {persisted === true && ' Der Browser hat dauerhaften Speicher zugesagt und räumt sie auch bei Platzmangel nicht weg.'}
+        {persisted === false &&
+          ' Der Browser hat noch keinen dauerhaften Speicher zugesagt und könnte sie bei Platzmangel löschen. Installiere PaceOn als App und lade regelmäßig ein Backup herunter.'}{' '}
+        Löschst du die Website-Daten im Browser, sind sie weg. Dann hilft nur ein Backup.
+      </p>
+      {sessionCount > 0 && fileCount != null && (
+        <p style={{ margin: '0 0 14px', fontSize: 12.5, color: C.sub, lineHeight: 1.6 }}>
+          Original-FIT-Dateien gespeichert: {fileCount} von {sessionCount} Einheiten.
+          {fileCount < sessionCount && ' Für die übrigen lade die FIT-Dateien noch einmal hoch; Einheiten von Intervals.icu ergänzt der nächste Sync.'}
+        </p>
+      )}
+      <p style={{ margin: '0 0 14px', fontSize: 12.5, color: C.sub, lineHeight: 1.6 }}>
+        Das Backup enthält Einheiten, Original-FIT-Dateien und Athletenwerte. Die Datei kann Gesundheits- und Standortdaten enthalten (Herzfrequenz, GPS-Strecken). Bewahre sie sicher auf. Der
         API-Key von Intervals.icu ist nicht enthalten.
       </p>
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
