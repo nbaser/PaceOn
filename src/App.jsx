@@ -11,6 +11,8 @@ import Running from './components/Running';
 import Brick from './components/Brick';
 import Sessions from './components/Sessions';
 import Backup from './components/Backup';
+import { ReleaseNotesPage, UpdateDialog } from './components/ReleaseNotes';
+import { APP_VERSION, takeUnseenReleases } from './store/appVersion';
 import { checkBackupReminder } from './store/backup';
 import { deleteSession, getAllSessions } from './store/db';
 import { refreshOutdatedSessions } from './store/fitImport';
@@ -36,11 +38,15 @@ export default function App() {
   const [athlete, setAthlete] = useState(loadAthlete);
   const [showSettings, setShowSettings] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [showNews, setShowNews] = useState(false); // Seite „Das ist neu“
+  const [unseenReleases, setUnseenReleases] = useState([]); // einmaliger Hinweis nach einem Update
 
   const reload = useCallback(async () => {
     const all = await getAllSessions();
     setRawSessions(all);
     setLoading(false);
+    const unseen = takeUnseenReleases(all.length > 0);
+    if (unseen.length) setUnseenReleases(unseen);
     // Nach einem Update mit neuem Import-Format: aus den gespeicherten Dateien neu einlesen.
     if (await refreshOutdatedSessions(all)) setRawSessions(await getAllSessions());
   }, []);
@@ -92,8 +98,23 @@ export default function App() {
     window.scrollTo(0, 0);
   };
 
+  const openNews = () => {
+    setUnseenReleases([]);
+    setShowSettings(false);
+    setShowNews(true);
+    window.scrollTo(0, 0);
+  };
+
+  const closeNews = () => {
+    setShowNews(false);
+    returnToOverview();
+  };
+
   return (
     <div style={{ minHeight: '100vh', fontFamily: "'DM Sans', system-ui, sans-serif", color: C.ink }}>
+      {unseenReleases.length > 0 && (
+        <UpdateDialog releases={unseenReleases} onClose={() => setUnseenReleases([])} onShowAll={openNews} />
+      )}
       <div className="page">
         <header style={{ marginBottom: 22, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12 }}>
           <div>
@@ -146,7 +167,9 @@ export default function App() {
           </>
         )}
 
-        {loading ? (
+        {showNews ? (
+          <ReleaseNotesPage onClose={closeNews} />
+        ) : loading ? (
           <div style={{ color: C.sub, padding: 40, textAlign: 'center' }}>Lade …</div>
         ) : (
           <>
@@ -193,6 +216,16 @@ export default function App() {
           <br />
           Leistungswerte nach Coggan, Belastung ohne Leistungsmesser aus der Herzfrequenz (Banister). Auswertung lokal im
           Browser, kein eigener Server. Externe Aufrufe nur bei Verbindung mit Intervals.icu.
+          <div style={{ marginTop: 10 }}>
+            Version {APP_VERSION} ·{' '}
+            <button
+              type="button"
+              onClick={openNews}
+              style={{ background: 'none', border: 'none', padding: 0, color: 'inherit', fontSize: 'inherit', cursor: 'pointer', textDecoration: 'underline' }}
+            >
+              Das ist neu
+            </button>
+          </div>
         </footer>
       </div>
     </div>

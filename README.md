@@ -80,6 +80,8 @@ aktualisiert.
 - **Datensicherung** — Backup (Einheiten, FIT-Dateien, Athletenwerte) herunterladen, zusammenführen oder ersetzen
 - **Athleten-Einstellungen** — FTP, Max-HF, Ruhe-HF, Schwellen-HF und Gewicht mit
   „gültig ab“-Datum; jede Einheit wird mit den Werten ihres Tages berechnet
+- **Das ist neu** — Release Notes aller Versionen, erreichbar über den Link neben der
+  Versionsnummer ganz unten; nach einem Update erscheint einmalig ein Hinweisfenster
 - **FTP-Realitätscheck** — vergleicht die FTP mit der besten 20-Minuten-Leistung
   der letzten 90 Tage
 
@@ -114,6 +116,20 @@ dauerhaften Speicher, damit er bei Platzmangel nichts löscht.
 Der Speicher gehört zur Adresse: `localhost:5173`, `localhost:4173` und die
 GitHub-Pages-Seite haben jeweils eigene Daten. Umziehen geht per Backup. Gegen
 das Löschen der Website-Daten oder ein defektes Gerät hilft nur ein Backup.
+
+## Neue Version veröffentlichen
+
+1. `npm version <x.y.z> --no-git-tag-version` setzt die Version. Die App liest sie
+   aus der `package.json`.
+2. In `src/config/releaseNotes.js` oben einen Eintrag für dieselbe Version ergänzen.
+   Er erscheint unter „Das ist neu“ und im Hinweisfenster nach dem Update; die Tests
+   schlagen fehl, wenn er fehlt.
+3. Nach `main` mergen und pushen. GitHub Actions testet, baut und veröffentlicht die
+   App auf <https://nbaser.github.io/PaceOn/>.
+4. Ein GitHub-Release mit dem Tag `v<x.y.z>` anlegen.
+
+Installierte Apps laden das Update beim nächsten Öffnen im Hintergrund. Aktiv ist
+es nach einem weiteren Neustart der App.
 
 ## Technik
 
@@ -152,12 +168,14 @@ src/
     fitImport.js          FIT-Datei importieren, nach Updates neu einlesen
     persistence.js        dauerhaften Speicher anfordern
     backup.js             Backup erstellen, prüfen, wiederherstellen
+    appVersion.js         App-Version, Hinweis nach einem Update
   config/
     athlete.js            FTP/HF-Konfiguration (localStorage)
+    releaseNotes.js       Release Notes je Version
   components/
     Overview.jsx, PeriodOverview.jsx, Sessions.jsx, SessionDetail.jsx,
     Cycling.jsx, FtpCheck.jsx, Running.jsx, Brick.jsx, Upload.jsx, Settings.jsx,
-    Backup.jsx, IntervalsSync.jsx, SyncStatus.jsx, useFitUpload.js, ui.jsx
+    Backup.jsx, IntervalsSync.jsx, SyncStatus.jsx, ReleaseNotes.jsx, useFitUpload.js, ui.jsx
   App.jsx
 tests/                   Automatische Tests (Vitest, künstliche Daten)
 ```
