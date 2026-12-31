@@ -16,7 +16,8 @@ npm run dev
 ```
 
 Dann im Browser `http://localhost:5173` öffnen und FIT-Dateien per Drag & Drop
-hochladen (Beispieldateien liegen unter `testdata/`).
+hochladen. Eigene Dateien gehören nicht ins Repo: Sie enthalten GPS- und
+Gesundheitsdaten, `testdata/` und `*.fit` sind deshalb ausgeschlossen.
 
 Production-Build:
 
@@ -144,7 +145,6 @@ src/
     Backup.jsx, IntervalsSync.jsx, SyncStatus.jsx, useFitUpload.js, ui.jsx
   App.jsx
 tests/                   Automatische Tests (Vitest, künstliche Daten)
-testdata/                Beispiel-FIT-Dateien zum Testen des Parsings
 ```
 
 ## Ausbau (nächste Schritte)

@@ -27,6 +27,8 @@ dist-ssr
 
 # private project files / real personal training data (not for public repo)
 /zepp data/
+/testdata/
+*.fit
 /files/
 /files.zip
 .claude/settings.local.json
