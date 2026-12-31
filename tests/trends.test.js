@@ -6,7 +6,7 @@ import { compareAtHr, hrTrend, valuesByHrZone } from '../src/metrics/hrTrend';
 import { intensityDistribution } from '../src/metrics/intensity';
 import { computePMC, ctlRamp, weekCorridor } from '../src/metrics/load';
 import { durability } from '../src/metrics/power';
-import { projectRoute } from '../src/metrics/route';
+import { hasRouteProfile, latestWithGps, niceStep, pointAt, projectRoute, routePath, withDistance } from '../src/metrics/route';
 import { buildTimeline } from '../src/metrics/timeline';
 import { bestTime, buildSplits, buildTrack, gradeAdjustedPace, gradeCost } from '../src/metrics/track';
 import { addDays, linearTrend } from '../src/metrics/utils';
@@ -173,15 +173,43 @@ describe('Streckenlinie', () => {
   it('korrigiert den Breitengrad und zeigt Norden oben', () => {
     // 60° Nord: Ein Längengrad ist halb so lang wie ein Breitengrad.
     const square = [{ t: 0, lat: 59.99, lng: 10 }, { t: 1, lat: 60.01, lng: 10.04 }];
-    const [a, b] = projectRoute(square, 400, 400);
+    const [a, b] = projectRoute(square, 400, 400).points;
     expect((b.x - a.x) / (a.y - b.y)).toBeCloseTo(1, 1);
     expect(b.y).toBeLessThan(a.y);
   });
   it('behält Lücken und bleibt ohne GPS leer', () => {
     const line = [{ t: 0, lat: 50, lng: 7 }, { t: 1, lat: null, lng: null }, { t: 2, lat: 50.1, lng: 7 }];
-    expect(projectRoute(line, 400, 300)[1]).toBeNull();
+    expect(projectRoute(line, 400, 300).points[1]).toBeNull();
     expect(projectRoute([{ t: 0, lat: null, lng: null }], 400, 300)).toBeNull();
     expect(projectRoute(buildTimeline(records(100, () => ({ lat: 0, lng: 0 }))), 400, 300)).toBeNull();
+  });
+  it('Maßstab entspricht der echten Länge', () => {
+    // 0,1 Breitengrade sind rund 11,1 km
+    const { points, pxPerMeter } = projectRoute([{ t: 0, lat: 50, lng: 7 }, { t: 1, lat: 50.1, lng: 7 }], 400, 300);
+    expect((points[0].y - points[1].y) / pxPerMeter / 1000).toBeCloseTo(11.1, 1);
+  });
+  it('setzt Kilometerpunkte dort, wo der Kilometer erreicht ist', () => {
+    // 2,5 m/s nach Norden, 2000 s: Kilometer 2,5 liegt genau in der Mitte.
+    const recs = records(2000, (t) => ({ lat: 50 + t * 1e-5, lng: 7 }));
+    const timeline = withDistance(buildTimeline(recs), buildTrack(recs, 5000));
+    expect(hasRouteProfile(timeline)).toBe(true);
+    const { points } = projectRoute(timeline, 400, 300, 0);
+    const middle = pointAt(points, timeline, 2500);
+    expect(Math.abs(middle.y - 150)).toBeLessThan(1);
+    expect(middle.angle).toBeCloseTo(-90);
+    expect(pointAt(points, timeline, 9000)).toBeNull();
+  });
+  it('wählt runde Schritte und lässt GPS-Lücken im Pfad offen', () => {
+    expect([niceStep(10.2, 12), niceStep(42, 12), niceStep(180, 12)]).toEqual([1, 5, 20]);
+    expect(routePath([{ x: 0, y: 0 }, { x: 1, y: 1 }, null, { x: 3, y: 3 }])).toBe('M0.0 0.0L1.0 1.0M3.0 3.0');
+  });
+  it('findet die neueste Einheit mit GPS', () => {
+    const gps = { record: { lat: 50, lng: 7 }, seconds: 5 };
+    const older = rawSession({ start: '2026-05-01T08:00:00.000Z', ...gps });
+    const newer = rawSession({ start: '2026-05-02T08:00:00.000Z', ...gps });
+    const indoor = rawSession({ start: '2026-05-03T08:00:00.000Z', seconds: 5 });
+    expect(latestWithGps([older, newer, indoor])).toBe(newer);
+    expect(latestWithGps([indoor])).toBeNull();
   });
   it('Zeitreihe enthält Position, Kadenz und Schrittlänge', () => {
     const [point] = buildTimeline(records(100, () => ({ lat: 50, lng: 7, cadence: 80, stepLengthMm: 1000 })));

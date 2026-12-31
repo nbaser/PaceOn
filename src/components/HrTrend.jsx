@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
-import { CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { C, Panel, SPORT_COLORS, Segmented, ZONE_LABELS, fmtDate, fmtPace, shortDate, tipStyle } from './ui';
+import { CartesianGrid, ComposedChart, Line, Tooltip, XAxis, YAxis } from 'recharts';
+import { C, Chart, Panel, SPORT_COLORS, Segmented, ZONE_LABELS, fmtDate, fmtPace, shortDate, tipStyle } from './ui';
 import { MIN_TREND_SESSIONS, hrTrend } from '../metrics/hrTrend';
 import { addDays } from '../metrics/utils';
 
@@ -50,7 +50,7 @@ export default function HrTrend({ sessions, sport, zoneBounds, today }) {
                 : 'Trend: unverändert'
               : `Trendlinie ab ${MIN_TREND_SESSIONS} Einheiten, bisher ${points.length}`}
           </div>
-          <ResponsiveContainer width="100%" height={210}>
+          <Chart height={210}>
             <ComposedChart data={points} margin={{ top: 8, right: 14, left: -10, bottom: 0 }}>
               <CartesianGrid stroke={C.grid} vertical={false} />
               <XAxis
@@ -71,7 +71,7 @@ export default function HrTrend({ sessions, sport, zoneBounds, today }) {
               <Line dataKey="value" name={isRun ? 'Pace' : 'Leistung'} stroke="none" dot={{ r: 4, fill: SPORT_COLORS[sport], stroke: 'none' }} isAnimationActive={false} />
               {trend && <Line dataKey="trend" name="Trend" stroke={C.amber} strokeWidth={2} strokeDasharray="6 4" dot={false} activeDot={false} isAnimationActive={false} />}
             </ComposedChart>
-          </ResponsiveContainer>
+          </Chart>
         </>
       )}
     </Panel>

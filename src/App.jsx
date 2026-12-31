@@ -29,6 +29,7 @@ const TABS = [
 
 export default function App() {
   const [tab, setTab] = useState('overview');
+  const [openedId, setOpenedId] = useState(null); // Einheit, die von der Übersicht aus geöffnet wurde
   const [rawSessions, setRawSessions] = useState([]);
   const [athlete, setAthlete] = useState(loadAthlete);
   const [showSettings, setShowSettings] = useState(false);
@@ -73,9 +74,20 @@ export default function App() {
     await reload();
   };
 
+  const openSession = (id) => {
+    setOpenedId(id);
+    setTab('sessions');
+  };
+
+  const returnToOverview = () => {
+    setOpenedId(null);
+    setTab('overview');
+    window.scrollTo(0, 0);
+  };
+
   return (
     <div style={{ minHeight: '100vh', fontFamily: "'DM Sans', system-ui, sans-serif", color: C.ink }}>
-      <div style={{ maxWidth: 1000, margin: '0 auto', padding: '28px 22px 60px' }}>
+      <div className="page">
         <header style={{ marginBottom: 22, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12 }}>
           <div>
             <div style={{ fontSize: 13, color: C.accentText, fontWeight: 700, letterSpacing: 0.3 }}>Trainingsanalyse</div>
@@ -133,14 +145,18 @@ export default function App() {
               {TABS.map(([k, l]) => (
                 <button
                   key={k}
-                  onClick={() => setTab(k)}
+                  onClick={() => {
+                    setOpenedId(null);
+                    setTab(k);
+                  }}
                   style={{
                     flex: '1 1 auto',
                     border: 'none',
                     cursor: 'pointer',
-                    padding: '10px 4px',
+                    minWidth: 0,
+                    padding: '10px 2px',
                     borderRadius: 13,
-                    fontSize: 'clamp(11.5px, 3.3vw, 14px)',
+                    fontSize: 'clamp(10.5px, 3.2vw, 14px)',
                     fontWeight: 700,
                     background: 'transparent',
                     color: C.sub,
@@ -153,8 +169,8 @@ export default function App() {
               ))}
             </div>
 
-            {tab === 'overview' && <Overview sessions={sessions} pmc={pmc} dailyLoad={dailyLoad} today={today} />}
-            {tab === 'sessions' && <Sessions sessions={sessions} today={today} onDelete={removeSession} />}
+            {tab === 'overview' && <Overview sessions={sessions} pmc={pmc} dailyLoad={dailyLoad} today={today} onOpenSession={openSession} />}
+            {tab === 'sessions' && <Sessions sessions={sessions} today={today} onDelete={removeSession} initialOpenId={openedId} onReturn={returnToOverview} />}
             {tab === 'cycling' && (
               <Cycling sessions={sessions} athlete={athlete} today={today} onFtpChange={(ftp) => updateAthlete(addValues(athlete, today, { ftp }))} />
             )}

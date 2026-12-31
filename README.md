@@ -66,7 +66,8 @@ aktualisiert.
   HF, Leistung oder Pace und Höhe
 - **Einordnung je Einheit** — Vergleich bei gleicher Herzfrequenz mit den 42 Tagen
   davor, Bestwerte mit Rang über 90 Tage, steigungsbereinigte Pace, Abschnitte
-- **Strecke** — als Linie nach HF, Pace oder Leistung eingefärbt, ohne Kartendienst
+- **Strecke** — als Linie nach HF, Pace oder Leistung eingefärbt, mit Kilometerpunkten,
+  Maßstab und Höhenprofil, ohne Kartendienst; die neueste Strecke kompakt in der Übersicht
 - **Trends** — Pace bzw. Leistung bei gleicher Herzfrequenz, Leistungskurve im
   Zeitvergleich, FTP-Verlauf mit Ausblick, Anteil lockeres und hartes Training
 - **Wochenausblick** — passende Belastung für die laufende Woche als Faustregel

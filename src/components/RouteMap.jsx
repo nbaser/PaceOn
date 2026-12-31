@@ -1,90 +1,267 @@
 import { memo, useMemo, useState } from 'react';
-import { C, Panel, Segmented, fmtPace } from './ui';
-import { projectRoute } from '../metrics/route';
+import { C, Panel, Segmented, fmtPace, fmtTime } from './ui';
+import RouteProfile from './RouteProfile';
+import { useSize } from './useSize';
+import { hasRouteProfile, niceStep, pointAt, projectRoute, routePath, totalMeters } from '../metrics/route';
 
-const WIDTH = 640;
-const HEIGHT = 340;
+const PADDING = 44; // Platz für Beschriftung, Maßstab und Nordpfeil
+const MAX_KM_MARKS = 12;
+const MAX_SCALE_BAR = 130;
+const HOVER_RADIUS = 40;
+const BADGE = '#1d1630';
+const TIP = { width: 176, height: 62 };
 // Eine Farbe, von dunkel (niedrig bzw. langsam) nach hell (hoch bzw. schnell)
 const RAMP = ['#6549ad', '#8460dc', '#a98bff', '#cbb8ff', '#ffffff'];
 const COLORINGS = {
-  hr: { label: 'Herzfrequenz', format: (v) => `${Math.round(v)} bpm` },
-  pace: { label: 'Pace', format: (v) => `${fmtPace(v)} /km`, lowIsBright: true },
-  power: { label: 'Leistung', format: (v) => `${Math.round(v)} W` },
+  hr: { label: 'Herzfrequenz', unit: 'bpm', format: Math.round },
+  pace: { label: 'Pace', unit: 'min/km', format: fmtPace, lowIsBright: true },
+  power: { label: 'Leistung', unit: 'W', format: Math.round },
 };
+
+const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
 /** Jede Farbe deckt ein Fünftel der Einheit ab, damit Einlaufen und Pausen die Skala nicht stauchen. */
 function colorScale(timeline, key) {
   const values = timeline.map((p) => p[key]).filter((v) => v != null).sort((a, b) => a - b);
-  const quantile = (share) => values[Math.floor((values.length - 1) * share)];
-  const [low, high] = [quantile(0.05), quantile(0.95)];
-  const limits = [0.2, 0.4, 0.6, 0.8].map(quantile);
-  const { lowIsBright } = COLORINGS[key];
-  const color = (v) => {
-    if (v == null) return C.sub;
-    const step = limits.filter((limit) => v > limit).length;
-    return RAMP[lowIsBright ? RAMP.length - 1 - step : step];
+  const limits = [0.2, 0.4, 0.6, 0.8].map((share) => values[Math.floor((values.length - 1) * share)]);
+  const { lowIsBright, format } = COLORINGS[key];
+  const shade = (step) => RAMP[lowIsBright ? RAMP.length - 1 - step : step];
+  const steps = RAMP.map((_, step) => ({
+    color: shade(step),
+    text:
+      step === 0 ? `bis ${format(limits[0])}`
+      : step === limits.length ? `über ${format(limits[step - 1])}`
+      : `${format(limits[step - 1])}–${format(limits[step])}`,
+  }));
+  return {
+    color: (v) => (v == null ? C.sub : shade(limits.filter((limit) => v > limit).length)),
+    steps: lowIsBright ? steps.reverse() : steps, // Legende immer von dunkel nach hell
   };
-  return { color, dark: lowIsBright ? high : low, bright: lowIsBright ? low : high };
 }
 
-const Track = memo(function Track({ route, timeline, colorKey, color }) {
-  return route.slice(1).map((point, i) => {
-    const before = route[i];
-    if (!point || !before) return null;
-    return (
-      <line key={point.t} x1={before.x} y1={before.y} x2={point.x} y2={point.y} stroke={color(timeline[i + 1][colorKey])} strokeWidth={3.5} strokeLinecap="round" />
-    );
-  });
+const Grid = memo(function Grid({ width, height, size }) {
+  const lines = (length) => Array.from({ length: Math.floor(length / size) }, (_, i) => (i + 1) * size);
+  return (
+    <g stroke="rgba(255,255,255,0.05)">
+      {lines(width).map((x) => <line key={`x${x}`} x1={x} x2={x} y1={0} y2={height} />)}
+      {lines(height).map((y) => <line key={`y${y}`} x1={0} x2={width} y1={y} y2={y} />)}
+    </g>
+  );
 });
 
-const Marker = ({ point, fill, label }) => (
-  <circle cx={point.x} cy={point.y} r={6} fill={fill} stroke="#1d1630" strokeWidth={2}>
-    <title>{label}</title>
-  </circle>
-);
+const Track = memo(function Track({ points, timeline, colorKey, color }) {
+  const path = routePath(points);
+  return (
+    <>
+      <path d={path} fill="none" stroke={C.accent} strokeOpacity={0.5} strokeWidth={12} style={{ filter: 'blur(7px)' }} />
+      <path d={path} fill="none" stroke="#120d1f" strokeWidth={9} strokeLinejoin="round" strokeLinecap="round" />
+      {points.slice(1).map((point, i) => {
+        const before = points[i];
+        if (!point || !before) return null;
+        return (
+          <line key={point.t} x1={before.x} y1={before.y} x2={point.x} y2={point.y} stroke={color(timeline[i + 1][colorKey])} strokeWidth={5} strokeLinecap="round" />
+        );
+      })}
+    </>
+  );
+});
 
-const Dot = ({ color, text }) => (
-  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-    <span style={{ width: 9, height: 9, borderRadius: '50%', background: color }} />
+/** Kilometerpunkte und Pfeile. Was sich überdecken würde (Wendestrecke, Runden), entfällt. */
+const Waypoints = memo(function Waypoints({ points, timeline, start, finish }) {
+  const meters = totalMeters(timeline);
+  if (!meters) return null;
+  const step = niceStep(meters / 1000, MAX_KM_MARKS);
+  const taken = [start, finish];
+  const free = (p, gap) => taken.every((other) => distance(p, other) >= gap);
+  const marks = [];
+  for (let km = step; km * 1000 <= meters; km += step) {
+    const point = pointAt(points, timeline, km * 1000);
+    if (!point || !free(point, 24)) continue;
+    taken.push(point);
+    marks.push({ km, ...point });
+  }
+  const arrows = [];
+  for (let km = step / 2; km * 1000 <= meters; km += step) {
+    const point = pointAt(points, timeline, km * 1000);
+    if (!point) continue;
+    const side = ((point.angle + 90) * Math.PI) / 180;
+    const arrow = { km, angle: point.angle, x: point.x + 15 * Math.cos(side), y: point.y + 15 * Math.sin(side) };
+    // Nicht auf einen anderen Teil der Strecke zeichnen
+    if (!free(arrow, 20) || points.some((p) => p && distance(p, arrow) < 10)) continue;
+    taken.push(arrow);
+    arrows.push(arrow);
+  }
+  return (
+    <>
+      {arrows.map((a) => (
+        <path key={a.km} d="M-4 -5L4 0L-4 5" transform={`translate(${a.x} ${a.y}) rotate(${a.angle})`} fill="none" stroke={C.sub} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+      ))}
+      {marks.map((m) => (
+        <g key={m.km}>
+          <circle cx={m.x} cy={m.y} r={10.5} fill={BADGE} stroke={C.sub} strokeWidth={1.5} />
+          <text x={m.x} y={m.y + 4} textAnchor="middle" fontSize={m.km > 99 ? 9.5 : 11.5} fontWeight={700} fill={C.ink}>{m.km}</text>
+        </g>
+      ))}
+    </>
+  );
+});
+
+const Marker = ({ point, fill }) => <circle cx={point.x} cy={point.y} r={8} fill={fill} stroke={BADGE} strokeWidth={2.5} />;
+
+const Label = ({ point, below, text }) => (
+  <text x={point.x} y={point.y + (below ? 26 : -16)} textAnchor="middle" fontSize={13} fontWeight={700} fill={C.ink} stroke={BADGE} strokeWidth={4} paintOrder="stroke" strokeLinejoin="round">
     {text}
-  </span>
+  </text>
 );
 
-/** Strecke als reine Linie. Es wird nichts geladen und nichts versendet. */
-export default function RouteMap({ sport, timeline, hoverIndex }) {
+function Ends({ start, finish }) {
+  const together = distance(start, finish) < 50; // Rundkurs: zwei Namen würden sich überdecken
+  const startBelow = start.y >= finish.y;
+  return (
+    <>
+      <Marker point={finish} fill={C.warn} />
+      <Marker point={start} fill={C.good} />
+      {together ? (
+        <Label point={startBelow ? start : finish} below text="Start / Ziel" />
+      ) : (
+        <>
+          <Label point={start} below={startBelow} text="Start" />
+          <Label point={finish} below={!startBelow} text="Ziel" />
+        </>
+      )}
+    </>
+  );
+}
+
+/** Nordpfeil und Maßstab */
+function Orientation({ width, height, meters, pxPerMeter }) {
+  const length = meters * pxPerMeter;
+  return (
+    <>
+      <g transform={`translate(${width - 26} 30)`}>
+        <path d="M0 -16L7 6L0 1L-7 6Z" fill={C.ink} />
+        <text y={22} textAnchor="middle" fontSize={12} fontWeight={700} fill={C.sub}>N</text>
+      </g>
+      <g transform={`translate(18 ${height - 16})`}>
+        <path d={`M0 -6V0H${length}V-6`} fill="none" stroke={C.sub} strokeWidth={1.5} />
+        <text x={length / 2} y={-9} textAnchor="middle" fontSize={12} fill={C.sub}>{meters >= 1000 ? `${meters / 1000} km` : `${meters} m`}</text>
+      </g>
+    </>
+  );
+}
+
+function Position({ point, title, detail, width, height }) {
+  // Schmale Karte: am Rand gegenüber, sonst verdeckt das Feld die Strecke.
+  const narrow = width < 500;
+  const right = point.x > width / 2;
+  const lower = point.y > height / 2;
+  const besideX = right ? point.x - TIP.width - 20 : point.x + 20;
+  const besideY = lower ? point.y - TIP.height - 18 : point.y + 18;
+  const x = narrow ? (lower ? 6 : width - TIP.width - 6) : besideX;
+  const y = narrow ? (lower ? 6 : height - TIP.height - 6) : besideY;
+  return (
+    <g pointerEvents="none">
+      <circle cx={point.x} cy={point.y} r={17} fill={C.amber} opacity={0.3} />
+      <circle data-testid="route-position" cx={point.x} cy={point.y} r={9} fill={C.amber} stroke="#fff" strokeWidth={2.5} />
+      <g transform={`translate(${x} ${y})`}>
+        <rect width={TIP.width} height={TIP.height} rx={12} fill={C.popover} stroke={C.line} />
+        <text x={14} y={25} fontSize={14} fontWeight={700} fill={C.ink}>{title}</text>
+        <text x={14} y={46} fontSize={12} fill={C.sub}>{detail}</text>
+      </g>
+    </g>
+  );
+}
+
+/** Strecke als Linie mit Höhenprofil. Es wird nichts geladen und nichts versendet. */
+export default function RouteMap({ sport, timeline, hoverIndex, onHover }) {
   const [chosen, setChosen] = useState('hr');
-  const route = useMemo(() => projectRoute(timeline, WIDTH, HEIGHT), [timeline]);
+  const [ref, { width }] = useSize();
+  const height = Math.round(Math.max(280, Math.min(560, width * 0.66)));
+  const hasGps = useMemo(() => projectRoute(timeline, 100, 100) != null, [timeline]);
+  const route = useMemo(() => (width ? projectRoute(timeline, width, height, PADDING) : null), [timeline, width, height]);
   const options = Object.keys(COLORINGS).filter((key) => (key !== 'pace' || sport === 'running') && timeline.some((p) => p[key] != null));
   const colorKey = options.includes(chosen) ? chosen : options[0];
   const scale = useMemo(() => (colorKey ? colorScale(timeline, colorKey) : { color: () => RAMP[2] }), [timeline, colorKey]);
-  if (!route) return null;
+  const ends = useMemo(() => {
+    const located = route?.points.filter(Boolean);
+    return located && [located[0], located[located.length - 1]];
+  }, [route]);
+  if (!hasGps) return null;
 
-  const located = route.filter(Boolean);
-  const hovered = hoverIndex != null ? route[hoverIndex] : null;
   const coloring = COLORINGS[colorKey];
-  return (
-    <Panel title="Strecke" note="Nur die Form der Strecke, ohne Karte: Dein Standort verlässt diesen Browser nicht. Fahre über den Verlauf, um die Position zu sehen.">
-      {options.length > 1 && (
-        <div style={{ display: 'flex', marginBottom: 12 }}>
-          <Segmented label="Farbe nach" options={options.map((key) => [key, COLORINGS[key].label])} value={colorKey} onChange={setChosen} />
-        </div>
-      )}
-      <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="img" aria-label="Streckenverlauf mit Start und Ziel" style={{ width: '100%', maxHeight: 380, display: 'block' }}>
-        <Track route={route} timeline={timeline} colorKey={colorKey} color={scale.color} />
-        <Marker point={located[located.length - 1]} fill={C.warn} label="Ziel" />
-        <Marker point={located[0]} fill={C.good} label="Start" />
-        {hovered && <circle data-testid="route-position" cx={hovered.x} cy={hovered.y} r={8} fill={C.amber} stroke="#fff" strokeWidth={2.5} />}
-      </svg>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 16px', marginTop: 10, fontSize: 11.5, color: C.sub }}>
-        <Dot color={C.good} text="Start" />
-        <Dot color={C.warn} text="Ziel" />
-        {coloring && (
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-            {coloring.format(scale.dark)}
-            <span style={{ width: 90, height: 6, borderRadius: 3, background: `linear-gradient(90deg, ${RAMP.join(', ')})` }} />
-            {coloring.format(scale.bright)}
-          </span>
+  const hovered = hoverIndex != null ? timeline[hoverIndex] : null;
+  const hoveredPoint = hovered && route?.points[hoverIndex];
+
+  const drawMap = () => {
+    const { points, pxPerMeter } = route;
+    // Größte runde Länge, die als Maßstab noch passt; das Gitter hat dieselbe Weite.
+    const cell = niceStep(Math.max(width, height) / pxPerMeter, Math.max(width, height) / (MAX_SCALE_BAR / 2.5));
+    const handlePointer = (e) => {
+      const box = e.currentTarget.getBoundingClientRect();
+      const cursor = { x: e.clientX - box.left, y: e.clientY - box.top };
+      let nearest = null;
+      let best = HOVER_RADIUS;
+      points.forEach((p, i) => {
+        const gap = p ? distance(p, cursor) : Infinity;
+        if (gap < best) [best, nearest] = [gap, i];
+      });
+      onHover(nearest);
+    };
+    const detail = hovered && [
+      coloring && hovered[colorKey] != null && `${coloring.format(hovered[colorKey])} ${coloring.unit}`,
+      hovered.altitude != null && `${Math.round(hovered.altitude)} m Höhe`,
+    ].filter(Boolean).join(' · ');
+    return (
+      <svg
+        width={width}
+        height={height}
+        role="img"
+        aria-label="Streckenverlauf mit Start und Ziel"
+        onPointerMove={handlePointer}
+        onPointerDown={handlePointer}
+        onPointerLeave={() => onHover(null)}
+        style={{ display: 'block', borderRadius: 14, background: C.field, touchAction: 'pan-y' }}
+      >
+        <Grid width={width} height={height} size={cell * pxPerMeter} />
+        <Track points={points} timeline={timeline} colorKey={colorKey} color={scale.color} />
+        <Waypoints points={points} timeline={timeline} start={ends[0]} finish={ends[1]} />
+        <Ends start={ends[0]} finish={ends[1]} />
+        <Orientation width={width} height={height} meters={cell} pxPerMeter={pxPerMeter} />
+        {hoveredPoint && (
+          <Position
+            point={hoveredPoint}
+            title={totalMeters(timeline) ? `Kilometer ${(hovered.d / 1000).toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}` : fmtTime(hovered.t)}
+            detail={detail}
+            width={width}
+            height={height}
+          />
         )}
+      </svg>
+    );
+  };
+
+  return (
+    <Panel
+      title="Strecke"
+      note="Ohne Karte: Dein Standort verlässt diesen Browser nicht."
+      right={options.length > 1 && <Segmented label="Farbe nach" options={options.map((key) => [key, COLORINGS[key].label])} value={colorKey} onChange={setChosen} />}
+    >
+      <div ref={ref} style={{ minHeight: 280 }}>
+        {route && drawMap()}
+        {coloring && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '8px 16px', marginTop: 14, fontSize: 12, color: C.sub }}>
+            {coloring.label} in {coloring.unit}
+            <div style={{ display: 'flex', gap: 3, flex: '0 1 350px' }}>
+              {scale.steps.map((step) => (
+                <div key={step.color} style={{ flex: 1, fontSize: 11, textAlign: 'center', whiteSpace: 'nowrap' }}>
+                  <div style={{ height: 7, borderRadius: 3, marginBottom: 5, background: step.color }} />
+                  {step.text}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+        {width > 0 && hasRouteProfile(timeline) && <RouteProfile timeline={timeline} width={width} hoverIndex={hoverIndex} onHover={onHover} />}
       </div>
     </Panel>
   );

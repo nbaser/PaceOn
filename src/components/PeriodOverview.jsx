@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { C, Legend, Panel, Segmented, fmtDate, shortDate, tipStyle } from './ui';
+import { Bar, BarChart, CartesianGrid, Cell, Tooltip, XAxis, YAxis } from 'recharts';
+import { C, Chart, Legend, Panel, Segmented, fmtDate, shortDate, tipStyle } from './ui';
 import { rampCheck } from '../metrics/load';
 import { aggregatePeriods } from '../metrics/periods';
 
@@ -93,7 +93,7 @@ export default function PeriodOverview({ sessions, dailyLoad, today }) {
         <Comparison label={names.current} period={current} previous={done} previousLabel={names.previous} metric={metric} />
         <Comparison label={names.done} period={done} previous={beforeDone} previousLabel={`${names.previous} davor`} metric={metric} />
       </div>
-      <ResponsiveContainer width="100%" height={200}>
+      <Chart height={200}>
         <BarChart data={data} margin={{ top: 4, right: 8, left: -18, bottom: 0 }}>
           <CartesianGrid stroke={C.grid} vertical={false} />
           <XAxis dataKey="label" tick={{ fontSize: 11, fill: C.sub }} />
@@ -106,7 +106,7 @@ export default function PeriodOverview({ sessions, dailyLoad, today }) {
           {bar('cycling', 'Rad', C.cyc, [0, 0, 0, 0])}
           {bar('running', 'Lauf', C.run, [4, 4, 0, 0])}
         </BarChart>
-      </ResponsiveContainer>
+      </Chart>
       <div style={{ display: 'flex', gap: 16, marginTop: 6, fontSize: 11.5, color: C.sub }}>
         <Legend c={C.cyc} t="Rad" />
         <Legend c={C.run} t="Lauf" />

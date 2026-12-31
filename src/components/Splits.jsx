@@ -6,7 +6,6 @@ const LENGTHS = [
   [1000, '1 km'],
   [5000, '5 km'],
 ];
-const cell = { padding: '7px 10px 7px 0', textAlign: 'right', whiteSpace: 'nowrap' };
 const paceOf = (speed) => (speed ? 1000 / speed / 60 : null);
 
 function halvesText(track) {
@@ -44,8 +43,8 @@ export default function Splits({ session }) {
     ['Zeit', (s) => fmtTime(s.sec)],
     isRun ? ['Pace', (s) => `${fmtPace(paceOf(s.speed))} /km`] : ['Tempo', (s) => (s.speed ? `${(s.speed * 3.6).toFixed(1)} km/h` : '–')],
     has('avgHr') && ['Ø HF', (s) => s.avgHr ?? '–'],
-    !isRun && session.hasPower && ['Ø Leistung', (s) => (s.avgPower != null ? `${s.avgPower} W` : '–')],
-    has('ascent') && ['Anstieg ca.', (s) => `${s.ascent} m`],
+    !isRun && session.hasPower && ['Ø Leis\u00adtung', (s) => (s.avgPower != null ? `${s.avgPower} W` : '–')],
+    has('ascent') && ['An\u00adstieg ca.', (s) => `${s.ascent} m`],
   ].filter(Boolean);
 
   return (
@@ -55,13 +54,12 @@ export default function Splits({ session }) {
           <Segmented label="Abschnittslänge" options={LENGTHS} value={length} onChange={setLength} />
         </div>
       )}
-      <div style={{ overflowX: 'auto' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13, fontVariantNumeric: 'tabular-nums' }}>
+        <table className="splits">
           <thead>
-            <tr style={{ color: C.sub, fontSize: 12 }}>
-              <th style={{ ...cell, textAlign: 'left', fontWeight: 600 }}>km</th>
+            <tr style={{ color: C.sub }}>
+              <th>km</th>
               {columns.map(([label]) => (
-                <th key={label} style={{ ...cell, fontWeight: 600 }}>
+                <th key={label}>
                   {label}
                 </th>
               ))}
@@ -73,12 +71,12 @@ export default function Splits({ session }) {
               const mark = isFull && s.speed === fastest ? 'schnellster' : isFull && s.speed === slowest ? 'langsamster' : null;
               return (
                 <tr key={s.from} style={{ borderTop: `1px solid ${C.grid}`, color: s.partial ? C.sub : C.ink }}>
-                  <td style={{ ...cell, textAlign: 'left' }}>
+                  <td>
                     {s.partial ? `${((s.from + s.meters) / 1000).toFixed(2)} (angebrochen)` : (s.from + length) / 1000}
-                    {mark && <span style={{ marginLeft: 8, fontSize: 11.5, color: mark === 'schnellster' ? C.good : C.warn }}>{mark}</span>}
+                    {mark && <span className="mark" style={{ color: mark === 'schnellster' ? C.good : C.warn }}>{mark}</span>}
                   </td>
                   {columns.map(([label, render]) => (
-                    <td key={label} style={cell}>
+                    <td key={label}>
                       {render(s)}
                     </td>
                   ))}
@@ -87,7 +85,6 @@ export default function Splits({ session }) {
             })}
           </tbody>
         </table>
-      </div>
     </Panel>
   );
 }

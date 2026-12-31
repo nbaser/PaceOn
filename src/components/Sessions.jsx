@@ -82,11 +82,11 @@ function Row({ session, onOpen, onDelete }) {
   );
 }
 
-export default function Sessions({ sessions, today, onDelete }) {
+export default function Sessions({ sessions, today, onDelete, initialOpenId = null, onReturn }) {
   const [sport, setSport] = useState('all');
   const [days, setDays] = useState(0);
   const [limit, setLimit] = useState(PAGE_SIZE);
-  const [openId, setOpenId] = useState(null);
+  const [openId, setOpenId] = useState(initialOpenId);
   const scrollY = useRef(0);
 
   const filtered = useMemo(() => {
@@ -108,7 +108,7 @@ export default function Sessions({ sessions, today, onDelete }) {
   }
 
   const open = sessions.find((s) => s.id === openId);
-  if (open) return <SessionDetail key={open.id} session={open} sessions={sessions} onBack={() => setOpenId(null)} />;
+  if (open) return <SessionDetail key={open.id} session={open} sessions={sessions} onBack={() => (open.id === initialOpenId ? onReturn() : setOpenId(null))} />;
 
   const changeFilter = (setter) => (value) => {
     setter(value);

@@ -17,7 +17,7 @@ export default function FtpCheck({ sessions, ftp, today, onApply }) {
   return (
     <Panel title="FTP-Realitätscheck" note={text}>
       {status === 'raise' && (
-        <button type="button" onClick={() => onApply(suggestion)} style={primaryButtonStyle}>
+        <button type="button" onClick={() => onApply(suggestion)} style={{ ...primaryButtonStyle, alignSelf: 'flex-start' }}>
           Ab heute übernehmen: {suggestion} W
         </button>
       )}

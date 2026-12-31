@@ -1,5 +1,5 @@
-import { CartesianGrid, ComposedChart, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { C, Legend, Panel, fmtDate, shortDate, tipStyle } from './ui';
+import { CartesianGrid, ComposedChart, Line, LineChart, Tooltip, XAxis, YAxis } from 'recharts';
+import { C, Chart, Legend, Panel, fmtDate, shortDate, tipStyle } from './ui';
 import { MIN_HARD_RIDES, RANK_DAYS, comparePowerCurves, ftpTrend } from '../metrics/bests';
 import { addDays, daysBetween } from '../metrics/utils';
 
@@ -10,7 +10,7 @@ export function PowerCurveComparison({ sessions, today }) {
   if (!currentRides && !previousRides) return null;
   return (
     <Panel title="Leistungskurve im Vergleich" note="Beste Durchschnittsleistung je Zeitfenster. Nur wenn du in beiden Zeiträumen auch hart gefahren bist, zeigt der Abstand echten Fortschritt.">
-      <ResponsiveContainer width="100%" height={220}>
+      <Chart height={220}>
         <LineChart data={rows.map((r) => ({ ...r, w: windowLabel(r.window) }))} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
           <CartesianGrid stroke={C.grid} vertical={false} />
           <XAxis dataKey="w" tick={{ fontSize: 11, fill: C.sub }} />
@@ -19,7 +19,7 @@ export function PowerCurveComparison({ sessions, today }) {
           <Line dataKey="previous" name="6 Wochen davor" stroke={C.sub} strokeWidth={2} strokeDasharray="6 4" dot={{ r: 3 }} isAnimationActive={false} />
           <Line dataKey="current" name="Letzte 6 Wochen" stroke={C.cyc} strokeWidth={2.5} dot={{ r: 4 }} isAnimationActive={false} />
         </LineChart>
-      </ResponsiveContainer>
+      </Chart>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 16px', marginTop: 6, fontSize: 11.5, color: C.sub }}>
         <Legend c={C.cyc} t={`Letzte 6 Wochen (Fahrten: ${currentRides})`} />
         <Legend c={C.sub} t={`6 Wochen davor (Fahrten: ${previousRides})`} />
@@ -52,7 +52,7 @@ export function FtpHistory({ sessions, history, today }) {
           : `Ein Ausblick erscheint ab ${MIN_HARD_RIDES} harten Fahrten über mindestens 4 Wochen, bisher ${estimates.length} in ${RANK_DAYS} Tagen. Hart heißt: beste 20 Minuten bei mindestens 90 % der FTP.`
       }
     >
-      <ResponsiveContainer width="100%" height={200}>
+      <Chart height={200}>
         <ComposedChart data={data} margin={{ top: 8, right: 14, left: -16, bottom: 0 }}>
           <CartesianGrid stroke={C.grid} vertical={false} />
           <XAxis dataKey="x" type="number" domain={['dataMin', 'dataMax']} allowDecimals={false} tickFormatter={(x) => shortDate(addDays(start, x))} tick={{ fontSize: 11, fill: C.sub }} />
@@ -61,7 +61,7 @@ export function FtpHistory({ sessions, history, today }) {
           <Line type="stepAfter" dataKey="ftp" name="Eingestellte FTP" stroke={C.cyc} strokeWidth={2.5} dot={false} isAnimationActive={false} />
           <Line dataKey="estimate" name="Schätzung aus 20 min" stroke="none" dot={{ r: 4, fill: C.amber, stroke: 'none' }} isAnimationActive={false} />
         </ComposedChart>
-      </ResponsiveContainer>
+      </Chart>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 16px', marginTop: 6, fontSize: 11.5, color: C.sub }}>
         <Legend c={C.cyc} t="Eingestellte FTP" />
         <Legend c={C.amber} t="Schätzung aus harten Fahrten" />

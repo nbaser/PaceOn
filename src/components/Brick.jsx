@@ -1,5 +1,5 @@
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
-import { C, Stat, Panel, ZoneBar, tipStyle, shortDate, fmtLoad, fmtPace, Empty } from './ui';
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip } from 'recharts';
+import { C, Chart, Stat, Panel, ZoneBar, tipStyle, shortDate, fmtLoad, fmtPace, Empty } from './ui';
 import { groupBricks, transitionMinutes } from '../metrics/brick';
 import { compareAtHr } from '../metrics/hrTrend';
 
@@ -121,68 +121,70 @@ export default function Brick({ sessions }) {
         )}
       </div>
 
-      {bricks.map((group, i) => {
-        const bike = group.find((s) => s.sport === 'cycling');
-        const run = group.find((s) => s.sport === 'running');
-        const transitionMin = transitionMinutes(group);
+      <div className="charts">
+        {bricks.map((group, i) => {
+          const bike = group.find((s) => s.sport === 'cycling');
+          const run = group.find((s) => s.sport === 'running');
+          const transitionMin = transitionMinutes(group);
 
-        return (
-          <Panel
-            key={i}
-            title={`${shortDate(group[0].date)} · Brick (Rad → Lauf)`}
-            note={transitionMin != null ? `Wechselzeit ≈ ${Math.round(transitionMin)} min` : undefined}
-          >
-            <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap' }}>
-              {bike && (
-                <div style={{ flex: 1, minWidth: 220, borderLeft: `3px solid ${C.cyc}`, paddingLeft: 12 }}>
-                  <div style={{ fontWeight: 700, color: C.ink, marginBottom: 6 }}>Rad</div>
-                  <div style={{ fontSize: 13, color: C.sub, lineHeight: 1.8 }}>
-                    {bike.durationMin} min · {bike.distanceKm} km
-                    {bike.hasPower !== false && (
-                      <>
-                        <br />
+          return (
+            <Panel
+              key={i}
+              title={`${shortDate(group[0].date)} · Brick (Rad → Lauf)`}
+              note={transitionMin != null ? `Wechselzeit ≈ ${Math.round(transitionMin)} min` : undefined}
+            >
+              <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap' }}>
+                {bike && (
+                  <div style={{ flex: 1, minWidth: 220, borderLeft: `3px solid ${C.cyc}`, paddingLeft: 12 }}>
+                    <div style={{ fontWeight: 700, color: C.ink, marginBottom: 6 }}>Rad</div>
+                    <div style={{ fontSize: 13, color: C.sub, lineHeight: 1.8 }}>
+                      {bike.durationMin} min · {bike.distanceKm} km
+                      {bike.hasPower !== false && (
+                        <>
+                          <br />
                         NP {bike.np} W · IF {bike.IF ?? '–'}
-                      </>
-                    )}
-                    <br />
-                    {fmtLoad(bike)}
+                        </>
+                      )}
+                      <br />
+                      {fmtLoad(bike)}
+                    </div>
+                    <div style={{ marginTop: 10 }}>
+                      <ZoneBar seconds={(bike.hasPower !== false ? bike.pwZoneSeconds : bike.hrZoneSeconds) || [0, 0, 0, 0, 0]} />
+                    </div>
                   </div>
-                  <div style={{ marginTop: 10 }}>
-                    <ZoneBar seconds={(bike.hasPower !== false ? bike.pwZoneSeconds : bike.hrZoneSeconds) || [0, 0, 0, 0, 0]} />
+                )}
+                {run && (
+                  <div style={{ flex: 1, minWidth: 220, borderLeft: `3px solid ${C.run}`, paddingLeft: 12 }}>
+                    <div style={{ fontWeight: 700, color: C.ink, marginBottom: 6 }}>Lauf</div>
+                    <div style={{ fontSize: 13, color: C.sub, lineHeight: 1.8 }}>
+                      {run.durationMin} min · {run.distanceKm} km · Pace {fmtPace(run.paceMinKm)}/km
+                      <br />
+                      {fmtLoad(run)}
+                    </div>
+                    <div style={{ marginTop: 10 }}>
+                      <ZoneBar seconds={run.hrZoneSeconds || [0, 0, 0, 0, 0]} />
+                    </div>
                   </div>
-                </div>
-              )}
-              {run && (
-                <div style={{ flex: 1, minWidth: 220, borderLeft: `3px solid ${C.run}`, paddingLeft: 12 }}>
-                  <div style={{ fontWeight: 700, color: C.ink, marginBottom: 6 }}>Lauf</div>
-                  <div style={{ fontSize: 13, color: C.sub, lineHeight: 1.8 }}>
-                    {run.durationMin} min · {run.distanceKm} km · Pace {fmtPace(run.paceMinKm)}/km
-                    <br />
-                    {fmtLoad(run)}
-                  </div>
-                  <div style={{ marginTop: 10 }}>
-                    <ZoneBar seconds={run.hrZoneSeconds || [0, 0, 0, 0, 0]} />
-                  </div>
-                </div>
-              )}
-            </div>
-          </Panel>
-        );
-      })}
+                )}
+              </div>
+            </Panel>
+          );
+        })}
 
-      {transitionChartData.length > 0 && (
-        <Panel title="Wechselzeiten" note="Zeit zwischen Rad-Ende und Lauf-Start je Brick-Einheit.">
-          <ResponsiveContainer width="100%" height={180}>
-            <LineChart data={transitionChartData} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
-              <CartesianGrid stroke={C.grid} vertical={false} />
-              <XAxis dataKey="d" tick={{ fontSize: 11, fill: C.sub }} />
-              <YAxis tick={{ fontSize: 11, fill: C.sub }} tickFormatter={(v) => `${Math.round(v)} min`} />
-              <Tooltip contentStyle={tipStyle} formatter={(v) => [`${fmtPace(v)} min`, 'Wechselzeit']} />
-              <Line type="monotone" dataKey="min" name="Wechselzeit" stroke={C.brick} strokeWidth={2.5} dot={{ r: 4 }} />
-            </LineChart>
-          </ResponsiveContainer>
-        </Panel>
-      )}
+        {transitionChartData.length > 0 && (
+          <Panel title="Wechselzeiten" note="Zeit zwischen Rad-Ende und Lauf-Start je Brick-Einheit.">
+            <Chart height={180}>
+              <LineChart data={transitionChartData} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
+                <CartesianGrid stroke={C.grid} vertical={false} />
+                <XAxis dataKey="d" tick={{ fontSize: 11, fill: C.sub }} />
+                <YAxis tick={{ fontSize: 11, fill: C.sub }} tickFormatter={(v) => `${Math.round(v)} min`} />
+                <Tooltip contentStyle={tipStyle} formatter={(v) => [`${fmtPace(v)} min`, 'Wechselzeit']} />
+                <Line type="monotone" dataKey="min" name="Wechselzeit" stroke={C.brick} strokeWidth={2.5} dot={{ r: 4 }} />
+              </LineChart>
+            </Chart>
+          </Panel>
+        )}
+      </div>
     </div>
   );
 }

@@ -1,7 +1,8 @@
 // Gemeinsame Design-Bausteine im Stil "Aurora Glass": dunkler Grund mit
 // Lichtflächen (index.css), halbtransparente Karten, Lila als leuchtender Akzent.
 
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { ResponsiveContainer } from 'recharts';
 
 const VIOLET = '#9b6bff';
 const TURQUOISE = '#1fa3b8';
@@ -136,15 +137,14 @@ const INFO_POPOVER_WIDTH = 200;
 /** Kleines "i"-Icon, das per Klick einen Infotext daneben einblendet. */
 export function InfoIcon({ text }) {
   const [open, setOpen] = useState(false);
-  const [align, setAlign] = useState('right');
+  const [left, setLeft] = useState(0);
   const wrapRef = useRef(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!open || !wrapRef.current) return;
     const rect = wrapRef.current.getBoundingClientRect();
-    // Anchoring the popover's right edge to the icon would push it off the
-    // left side of the viewport for tiles near the page's left edge.
-    setAlign(rect.right - INFO_POPOVER_WIDTH < 8 ? 'left' : 'right');
+    // Rechtsbündig zum Icon, aber nie über den Fensterrand hinaus
+    setLeft(Math.max(8, rect.right - INFO_POPOVER_WIDTH) - rect.left);
   }, [open]);
 
   if (!text) return null;
@@ -178,7 +178,7 @@ export function InfoIcon({ text }) {
           style={{
             position: 'absolute',
             top: 20,
-            [align]: 0,
+            left,
             zIndex: 20,
             width: INFO_POPOVER_WIDTH,
             background: C.popover,
@@ -231,9 +231,21 @@ export function Stat({ label, value, unit, hint, accent, info, hero = false, war
   );
 }
 
-export function Panel({ title, note, children, right }) {
+/** Diagrammfläche: volle Breite, mindestens `height` hoch. Im Raster wächst sie mit der Zeile. */
+export const Chart = ({ height, children }) => (
+  <div style={{ position: 'relative', flex: `1 0 ${height}px`, minHeight: height }}>
+    <div style={{ position: 'absolute', inset: 0 }}>
+      <ResponsiveContainer width="100%" height="100%">
+        {children}
+      </ResponsiveContainer>
+    </div>
+  </div>
+);
+
+/** `size` gewichtet zwei Panels in einer Zeile des Rasters: 'major' (60 %) neben 'minor' (40 %). */
+export function Panel({ title, note, children, right, size = '' }) {
   return (
-    <div style={{ ...glass, padding: 20, marginBottom: 18 }}>
+    <div className={`panel ${size}`} style={glass}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: '4px 16px', marginBottom: 4 }}>
         <h3 style={{ margin: 0, fontSize: 16, color: C.ink, fontWeight: 700 }}>{title}</h3>
         {right}
@@ -282,7 +294,7 @@ export function ZoneBar({ seconds, showLegend = true }) {
 /** Umschalter für wenige, sich ausschließende Optionen: [[wert, text], …] */
 export function Segmented({ label, options, value, onChange }) {
   return (
-    <div role="group" aria-label={label} style={{ display: 'flex', gap: 2, padding: 3, background: C.field, border: `1px solid ${C.line}`, borderRadius: 12 }}>
+    <div role="group" aria-label={label} style={{ display: 'flex', flexWrap: 'wrap', gap: 2, padding: 3, background: C.field, border: `1px solid ${C.line}`, borderRadius: 12 }}>
       {options.map(([key, text]) => (
         <button
           key={key}

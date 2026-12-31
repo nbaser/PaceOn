@@ -1,11 +1,12 @@
 import { memo, useMemo, useState } from 'react';
-import { CartesianGrid, Line, LineChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { C, Panel, SPORT_COLORS, ZoneBar, buttonStyle, fmtDateTime, fmtDuration, fmtLoad, fmtPace, sportLabel, tipStyle } from './ui';
+import { CartesianGrid, Line, LineChart, ReferenceArea, ReferenceLine, Tooltip, XAxis, YAxis } from 'recharts';
+import { C, Chart, Panel, SPORT_COLORS, ZoneBar, buttonStyle, fmtDateTime, fmtDuration, fmtLoad, fmtPace, sportLabel, tipStyle } from './ui';
 import RouteMap from './RouteMap';
 import SessionInsights from './SessionInsights';
 import Splits from './Splits';
 import { steadyHalves } from '../metrics/efficiency';
 import { DURABILITY_KJ } from '../metrics/power';
+import { hasRouteProfile, withDistance } from '../metrics/route';
 import { buildTimeline } from '../metrics/timeline';
 
 const fmtElapsed = (sec) => {
@@ -88,9 +89,9 @@ const CurveChart = memo(function CurveChart({ curve, timeline, curves, halves, s
   const end = timeline[timeline.length - 1].t;
   const halfLabel = (value) => (showHalfLabels ? { value, position: 'insideTop', fill: C.sub, fontSize: 11 } : undefined);
   return (
-    <div onPointerEnter={() => onActivate(curve)} onPointerDown={() => onActivate(curve)} style={{ marginBottom: 10 }}>
+    <div onPointerEnter={() => onActivate(curve)} onPointerDown={() => onActivate(curve)} style={{ display: 'flex', flexDirection: 'column', flex: '1 0 auto', marginBottom: 10 }}>
       <div style={{ fontSize: 12, fontWeight: 600, color: C.sub, marginBottom: 4 }}>{label}</div>
-      <ResponsiveContainer width="100%" height={curve === 'altitude' ? 110 : 160}>
+      <Chart height={curve === 'altitude' ? 110 : 160}>
         <LineChart
           data={timeline}
           syncId="session"
@@ -114,13 +115,13 @@ const CurveChart = memo(function CurveChart({ curve, timeline, curves, halves, s
           <Tooltip content={isActive ? <CurveTooltip curves={curves} /> : () => null} />
           <Line dataKey={curve} name={label} stroke={color} strokeWidth={2} dot={false} isAnimationActive={false} />
         </LineChart>
-      </ResponsiveContainer>
+      </Chart>
     </div>
   );
 });
 
 export default function SessionDetail({ session, sessions, onBack }) {
-  const timeline = useMemo(() => buildTimeline(session.records), [session.records]);
+  const timeline = useMemo(() => withDistance(buildTimeline(session.records), session.track), [session]);
   const [hidden, setHidden] = useState(['cadence', 'stepLength']);
   const [active, setActive] = useState(null);
   const [hoverIndex, setHoverIndex] = useState(null);
@@ -128,7 +129,8 @@ export default function SessionDetail({ session, sessions, onBack }) {
   const available = useMemo(
     () =>
       ['hr', ...(session.sport === 'running' ? ['pace', 'cadence', 'stepLength'] : ['power']), 'altitude'].filter((key) =>
-        timeline.some((p) => p[key] != null)
+        // Mit GPS steht die Höhe schon als Profil unter der Strecke.
+        key === 'altitude' ? !hasRouteProfile(timeline) && timeline.some((p) => p.altitude != null) : timeline.some((p) => p[key] != null)
       ),
     [session.sport, timeline]
   );
@@ -144,30 +146,33 @@ export default function SessionDetail({ session, sessions, onBack }) {
       <button type="button" onClick={onBack} style={{ ...buttonStyle, marginBottom: 14 }}>
         ← Zurück
       </button>
-      <Panel title={sportLabel(session.sport)} note={fmtDateTime(session.startTime)}>
-        <dl style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(125px, 1fr))', gap: '16px 14px', margin: 0 }}>
-          {facts(session).map(([label, value]) => (
-            <div key={label}>
-              <dt style={{ fontSize: 12, color: C.sub }}>{label}</dt>
-              <dd style={{ margin: '3px 0 0', fontSize: 17, fontWeight: 700 }}>{value}</dd>
-            </div>
-          ))}
-        </dl>
-      </Panel>
+      <div className="charts">
+        <Panel title={sportLabel(session.sport)} note={fmtDateTime(session.startTime)}>
+          <dl style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(125px, 1fr))', gap: '16px 14px', margin: 0 }}>
+            {facts(session).map(([label, value]) => (
+              <div key={label}>
+                <dt style={{ fontSize: 12, color: C.sub }}>{label}</dt>
+                <dd style={{ margin: '3px 0 0', fontSize: 17, fontWeight: 700 }}>{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </Panel>
 
-      <SessionInsights session={session} sessions={sessions} />
+        <SessionInsights session={session} sessions={sessions} />
+      </div>
 
-      <RouteMap sport={session.sport} timeline={timeline} hoverIndex={hoverIndex} />
+      <div className="charts roomy">
+        <RouteMap sport={session.sport} timeline={timeline} hoverIndex={hoverIndex} onHover={setHoverIndex} />
 
-      <Panel
-        title="Verlauf"
-        note={
+        <Panel
+          title="Verlauf"
+          note={
           halves
             ? 'Die Markierung zeigt beide Hälften, aus denen die Entkopplung berechnet wird, ohne die ersten 10 Minuten. Lücken bedeuten Pause oder fehlende Messwerte.'
             : 'Lücken bedeuten Pause oder fehlende Messwerte.'
-        }
-      >
-        {available.length ? (
+          }
+        >
+          {available.length ? (
           <>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
               {available.map((key) => {
@@ -203,24 +208,28 @@ export default function SessionDetail({ session, sessions, onBack }) {
         ) : (
           <div style={{ fontSize: 13, color: C.sub }}>Diese Einheit enthält keine Verlaufsdaten.</div>
         )}
-      </Panel>
+        </Panel>
+
+      </div>
 
       <Splits session={session} />
 
       {(hasHrZones || session.pwZoneSeconds) && (
         <Panel title="Zonenverteilung">
-          {hasHrZones && (
-            <div style={{ marginTop: 10 }}>
-              <div style={{ fontSize: 12.5, color: C.sub, marginBottom: 6 }}>Herzfrequenz</div>
-              <ZoneBar seconds={session.hrZoneSeconds} />
-            </div>
-          )}
-          {session.pwZoneSeconds && (
-            <div style={{ marginTop: 18 }}>
-              <div style={{ fontSize: 12.5, color: C.sub, marginBottom: 6 }}>Leistung</div>
-              <ZoneBar seconds={session.pwZoneSeconds} />
-            </div>
-          )}
+          <div className="tiles">
+            {hasHrZones && (
+              <div style={{ marginTop: 10 }}>
+                <div style={{ fontSize: 12.5, color: C.sub, marginBottom: 6 }}>Herzfrequenz</div>
+                <ZoneBar seconds={session.hrZoneSeconds} />
+              </div>
+            )}
+            {session.pwZoneSeconds && (
+              <div style={{ marginTop: 10 }}>
+                <div style={{ fontSize: 12.5, color: C.sub, marginBottom: 6 }}>Leistung</div>
+                <ZoneBar seconds={session.pwZoneSeconds} />
+              </div>
+            )}
+          </div>
         </Panel>
       )}
     </div>

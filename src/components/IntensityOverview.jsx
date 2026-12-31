@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
-import { Bar, BarChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { C, Legend, Panel, ZONE_COLORS, fmtDate, shortDate, tipStyle } from './ui';
+import { Bar, BarChart, CartesianGrid, ReferenceLine, Tooltip, XAxis, YAxis } from 'recharts';
+import { C, Chart, Legend, Panel, ZONE_COLORS, fmtDate, shortDate, tipStyle } from './ui';
 import { EASY_SHARE, intensityDistribution } from '../metrics/intensity';
 
 const PARTS = [
@@ -27,7 +27,7 @@ export default function IntensityOverview({ sessions, today }) {
         )}
         {missing > 0 && ` · ${missing} ${missing === 1 ? 'Einheit' : 'Einheiten'} ohne HF nicht gezählt`}
       </div>
-      <ResponsiveContainer width="100%" height={190}>
+      <Chart height={190}>
         <BarChart data={data} margin={{ top: 4, right: 8, left: -14, bottom: 0 }}>
           <CartesianGrid stroke={C.grid} vertical={false} />
           <XAxis dataKey="label" tick={{ fontSize: 11, fill: C.sub }} />
@@ -45,7 +45,7 @@ export default function IntensityOverview({ sessions, today }) {
           ))}
           <ReferenceLine y={EASY_SHARE} stroke={C.good} strokeDasharray="5 3" />
         </BarChart>
-      </ResponsiveContainer>
+      </Chart>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 16px', marginTop: 6, fontSize: 11.5, color: C.sub }}>
         {PARTS.map(([key, name, color]) => (
           <Legend key={key} c={color} t={name} />

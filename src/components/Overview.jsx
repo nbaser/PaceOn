@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import {
   LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid,
-  Tooltip, ResponsiveContainer, ReferenceLine, Cell, ComposedChart, Area, PieChart, Pie,
+  Tooltip, ReferenceLine, Cell, ComposedChart, Area, PieChart, Pie,
 } from 'recharts';
-import { C, Stat, Panel, Legend, MiniSport, tipStyle, shortDate, fmtLoad, Empty } from './ui';
+import { C, Chart, Stat, Panel, Legend, MiniSport, tipStyle, shortDate, fmtLoad, Empty } from './ui';
 import IntensityOverview from './IntensityOverview';
+import LatestRoute from './LatestRoute';
 import LoadOutlook from './LoadOutlook';
 import PeriodOverview from './PeriodOverview';
 import { groupBricks } from '../metrics/brick';
@@ -14,7 +15,7 @@ const DEFAULT_RANGE_DAYS = 10;
 const MIN_RANGE_DAYS = 7;
 const MAX_RANGE_DAYS = 180;
 
-export default function Overview({ sessions, pmc, dailyLoad, today }) {
+export default function Overview({ sessions, pmc, dailyLoad, today, onOpenSession }) {
   const [rangeDays, setRangeDays] = useState(DEFAULT_RANGE_DAYS);
 
   if (!sessions.length) {
@@ -94,132 +95,133 @@ export default function Overview({ sessions, pmc, dailyLoad, today }) {
         />
       </div>
 
-      <Panel
-        title="Fitness · Ermüdung · Form"
-        note="Der Kern der Belastungssteuerung. CTL (Fitness) soll beim Grundlagenaufbau stetig steigen, ohne dass ATL (Ermüdung) dauerhaft davonrennt. TSB unter 0 heißt: du trainierst produktiv – zu tief und zu lang ist aber ein Übertrainings-Warnsignal."
-        right={
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 200 }}>
-            <span style={{ fontSize: 12, color: C.sub, whiteSpace: 'nowrap' }}>
+      <div className="charts">
+        <Panel
+          size="major"
+          title="Fitness · Ermüdung · Form"
+          note="Der Kern der Belastungssteuerung. CTL (Fitness) soll beim Grundlagenaufbau stetig steigen, ohne dass ATL (Ermüdung) dauerhaft davonrennt. TSB unter 0 heißt: du trainierst produktiv – zu tief und zu lang ist aber ein Übertrainings-Warnsignal."
+          right={
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 200 }}>
+              <span style={{ fontSize: 12, color: C.sub, whiteSpace: 'nowrap' }}>
               Zeitraum: {clampedRangeDays} Tage
-            </span>
-            <input
-              type="range"
-              min={MIN_RANGE_DAYS}
-              max={maxRangeDays}
-              value={clampedRangeDays}
-              onChange={(e) => setRangeDays(Number(e.target.value))}
-              style={{ width: 140, accentColor: C.accent }}
-            />
+              </span>
+              <input
+                type="range"
+                min={MIN_RANGE_DAYS}
+                max={maxRangeDays}
+                value={clampedRangeDays}
+                onChange={(e) => setRangeDays(Number(e.target.value))}
+                style={{ width: 140, accentColor: C.accent }}
+              />
+            </div>
+          }
+        >
+          <Chart height={260}>
+            <ComposedChart data={loadByDay} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
+              <defs>
+                <linearGradient id="fitness-fill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor={C.fitness} stopOpacity={0.38} />
+                  <stop offset="100%" stopColor={C.fitness} stopOpacity={0} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid stroke={C.grid} vertical={false} />
+              <XAxis dataKey="d" tick={{ fontSize: 11, fill: C.sub }} interval="preserveStartEnd" />
+              <YAxis tick={{ fontSize: 11, fill: C.sub }} />
+              <Tooltip contentStyle={tipStyle} />
+              <ReferenceLine y={0} stroke={C.sub} strokeDasharray="3 3" />
+              <Area className="glow" dataKey="ctl" name="Fitness (CTL)" stroke={C.fitness} strokeWidth={3} fill="url(#fitness-fill)" dot={false} />
+              <Line dataKey="atl" name="Ermüdung (ATL)" stroke={C.fatigue} strokeWidth={2} dot={false} />
+              <Line dataKey="tsb" name="Form (TSB)" stroke={C.form} strokeWidth={2} dot={false} />
+            </ComposedChart>
+          </Chart>
+          <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', marginTop: 6, fontSize: 11.5, color: C.sub }}>
+            <Legend c={C.fitness} t="Fitness (CTL)" />
+            <Legend c={C.fatigue} t="Ermüdung (ATL)" />
+            <Legend c={C.form} t="Form (TSB)" />
           </div>
-        }
-      >
-        <ResponsiveContainer width="100%" height={260}>
-          <ComposedChart data={loadByDay} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
-            <defs>
-              <linearGradient id="fitness-fill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor={C.fitness} stopOpacity={0.38} />
-                <stop offset="100%" stopColor={C.fitness} stopOpacity={0} />
-              </linearGradient>
-            </defs>
-            <CartesianGrid stroke={C.grid} vertical={false} />
-            <XAxis dataKey="d" tick={{ fontSize: 11, fill: C.sub }} interval="preserveStartEnd" />
-            <YAxis tick={{ fontSize: 11, fill: C.sub }} />
-            <Tooltip contentStyle={tipStyle} />
-            <ReferenceLine y={0} stroke={C.sub} strokeDasharray="3 3" />
-            <Area className="glow" dataKey="ctl" name="Fitness (CTL)" stroke={C.fitness} strokeWidth={3} fill="url(#fitness-fill)" dot={false} />
-            <Line dataKey="atl" name="Ermüdung (ATL)" stroke={C.fatigue} strokeWidth={2} dot={false} />
-            <Line dataKey="tsb" name="Form (TSB)" stroke={C.form} strokeWidth={2} dot={false} />
-          </ComposedChart>
-        </ResponsiveContainer>
-        <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', marginTop: 6, fontSize: 11.5, color: C.sub }}>
-          <Legend c={C.fitness} t="Fitness (CTL)" />
-          <Legend c={C.fatigue} t="Ermüdung (ATL)" />
-          <Legend c={C.form} t="Form (TSB)" />
-        </div>
-      </Panel>
+        </Panel>
+
+        <LatestRoute sessions={sessions} onOpen={onOpenSession} />
+      </div>
 
       <LoadOutlook dailyLoad={dailyLoad} pmc={pmc} today={today} />
 
-      <PeriodOverview sessions={sessions} dailyLoad={dailyLoad} today={today} />
+      <div className="charts">
+        <PeriodOverview sessions={sessions} dailyLoad={dailyLoad} today={today} />
 
-      <IntensityOverview sessions={sessions} today={today} />
+        <IntensityOverview sessions={sessions} today={today} />
 
-      <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap' }}>
-        <div style={{ flex: 1, minWidth: 280 }}>
-          <Panel title="Sportart-Verteilung" note="Anzahl Einheiten der letzten 365 Tage, aufgeteilt auf Rad, Lauf und Brick.">
-            <ResponsiveContainer width="100%" height={170}>
-              <PieChart>
-                <Pie data={distribution} dataKey="value" nameKey="name" innerRadius={48} outerRadius={72} paddingAngle={3} stroke="none">
-                  {distribution.map((d, i) => (
-                    <Cell key={i} fill={d.color} />
-                  ))}
-                </Pie>
-                <Tooltip contentStyle={tipStyle} formatter={(v, n) => [`${v} Einheiten`, n]} />
-              </PieChart>
-            </ResponsiveContainer>
-            <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', justifyContent: 'center', margin: '-4px 0 14px', fontSize: 11.5, color: C.sub }}>
-              {distribution.map((d, i) => (
-                <Legend key={i} c={d.color} t={d.name} />
-              ))}
-            </div>
-            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+        <Panel title="Sportart-Verteilung" note="Anzahl Einheiten der letzten 365 Tage, aufgeteilt auf Rad, Lauf und Brick.">
+          <Chart height={170}>
+            <PieChart>
+              <Pie data={distribution} dataKey="value" nameKey="name" innerRadius={48} outerRadius={72} paddingAngle={3} stroke="none">
+                {distribution.map((d, i) => (
+                  <Cell key={i} fill={d.color} />
+                ))}
+              </Pie>
+              <Tooltip contentStyle={tipStyle} formatter={(v, n) => [`${v} Einheiten`, n]} />
+            </PieChart>
+          </Chart>
+          <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', justifyContent: 'center', margin: '-4px 0 14px', fontSize: 11.5, color: C.sub }}>
+            {distribution.map((d, i) => (
+              <Legend key={i} c={d.color} t={d.name} />
+            ))}
+          </div>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            <MiniSport
+              label="Rennrad"
+              n={cyc.length}
+              tss={cyc.reduce((a, s) => a + (s.loadValue || 0), 0)}
+              hrs={cyc.reduce((a, s) => a + s.durationMin, 0) / 60}
+              km={cyc.reduce((a, s) => a + s.distanceKm, 0)}
+              color={C.cyc}
+              info="Alle reinen Rad-Einheiten, ohne Brick-Anteile."
+            />
+            <MiniSport
+              label="Laufen"
+              n={run.length}
+              tss={run.reduce((a, s) => a + (s.loadValue || 0), 0)}
+              hrs={run.reduce((a, s) => a + s.durationMin, 0) / 60}
+              km={run.reduce((a, s) => a + s.distanceKm, 0)}
+              color={C.run}
+              info="Alle reinen Lauf-Einheiten, ohne Brick-Anteile."
+            />
+            {brick.n > 0 && (
               <MiniSport
-                label="Rennrad"
-                n={cyc.length}
-                tss={cyc.reduce((a, s) => a + (s.loadValue || 0), 0)}
-                hrs={cyc.reduce((a, s) => a + s.durationMin, 0) / 60}
-                km={cyc.reduce((a, s) => a + s.distanceKm, 0)}
-                color={C.cyc}
-                info="Alle reinen Rad-Einheiten, ohne Brick-Anteile."
+                label="Brick"
+                n={brick.n}
+                tss={brick.tss}
+                hrs={brick.hrs}
+                km={brick.km}
+                color={C.brick}
+                info="Koppel-Einheiten aus Rad + Lauf (Lauf beginnt höchstens 15 Minuten nach dem Rad), Rad- und Laufanteil zusammen gezählt."
               />
-              <MiniSport
-                label="Laufen"
-                n={run.length}
-                tss={run.reduce((a, s) => a + (s.loadValue || 0), 0)}
-                hrs={run.reduce((a, s) => a + s.durationMin, 0) / 60}
-                km={run.reduce((a, s) => a + s.distanceKm, 0)}
-                color={C.run}
-                info="Alle reinen Lauf-Einheiten, ohne Brick-Anteile."
-              />
-              {brick.n > 0 && (
-                <MiniSport
-                  label="Brick"
-                  n={brick.n}
-                  tss={brick.tss}
-                  hrs={brick.hrs}
-                  km={brick.km}
-                  color={C.brick}
-                  info="Koppel-Einheiten aus Rad + Lauf (Lauf beginnt höchstens 15 Minuten nach dem Rad), Rad- und Laufanteil zusammen gezählt."
-                />
-              )}
-            </div>
-          </Panel>
-        </div>
-        <div style={{ flex: 1, minWidth: 280 }}>
-          <Panel title="Load pro Einheit" note="Trainingsbelastung je Einheit, 100 Punkte = eine Stunde an der Schwelle.">
-            <ResponsiveContainer width="100%" height={150}>
-              <BarChart
-                data={sessions.map((s) => ({
-                  d: shortDate(s.date) + (s.sport === 'cycling' ? ' 🚲' : ' 🏃'),
-                  tss: s.loadValue || 0,
-                  sport: s.sport,
-                  text: fmtLoad(s),
-                }))}
-                margin={{ top: 4, right: 8, left: -22, bottom: 0 }}
-              >
-                <CartesianGrid stroke={C.grid} vertical={false} />
-                <XAxis dataKey="d" tick={{ fontSize: 10, fill: C.sub }} />
-                <YAxis tick={{ fontSize: 11, fill: C.sub }} />
-                <Tooltip contentStyle={tipStyle} formatter={(_v, name, item) => [item.payload.text, name]} />
-                <Bar dataKey="tss" name="Load" radius={[4, 4, 0, 0]} maxBarSize={40}>
-                  {sessions.map((s, i) => (
-                    <Cell key={i} fill={s.sport === 'cycling' ? C.cyc : C.run} />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          </Panel>
-        </div>
+            )}
+          </div>
+        </Panel>
+        <Panel title="Load pro Einheit" note="Trainingsbelastung je Einheit, 100 Punkte = eine Stunde an der Schwelle.">
+          <Chart height={150}>
+            <BarChart
+              data={sessions.map((s) => ({
+                d: shortDate(s.date) + (s.sport === 'cycling' ? ' 🚲' : ' 🏃'),
+                tss: s.loadValue || 0,
+                sport: s.sport,
+                text: fmtLoad(s),
+              }))}
+              margin={{ top: 4, right: 8, left: -22, bottom: 0 }}
+            >
+              <CartesianGrid stroke={C.grid} vertical={false} />
+              <XAxis dataKey="d" tick={{ fontSize: 10, fill: C.sub }} />
+              <YAxis tick={{ fontSize: 11, fill: C.sub }} />
+              <Tooltip contentStyle={tipStyle} formatter={(_v, name, item) => [item.payload.text, name]} />
+              <Bar dataKey="tss" name="Load" radius={[4, 4, 0, 0]} maxBarSize={40}>
+                {sessions.map((s, i) => (
+                  <Cell key={i} fill={s.sport === 'cycling' ? C.cyc : C.run} />
+                ))}
+              </Bar>
+            </BarChart>
+          </Chart>
+        </Panel>
       </div>
     </div>
   );
