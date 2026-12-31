@@ -77,11 +77,14 @@ aktualisiert.
   Koppeleinheit, wenn der Lauf höchstens 15 Minuten nach dem Rad beginnt
 - **Gemeinsame Belastungsskala** — 100 Punkte = eine Stunde an der Schwelle, aus
   der Leistung (TSS) oder der Herzfrequenz (hrTSS)
-- **Datensicherung** — Backup (Einheiten, FIT-Dateien, Athletenwerte) herunterladen, zusammenführen oder ersetzen
-- **Athleten-Einstellungen** — FTP, Max-HF, Ruhe-HF, Schwellen-HF und Gewicht mit
-  „gültig ab“-Datum; jede Einheit wird mit den Werten ihres Tages berechnet
-- **Das ist neu** — Release Notes aller Versionen, erreichbar über den Link neben der
-  Versionsnummer ganz unten; nach einem Update erscheint einmalig ein Hinweisfenster
+- **Datensicherung** — Backup (Einheiten, FIT-Dateien, Körperwerte, Athletenwerte) herunterladen, zusammenführen oder ersetzen
+- **Körperwerte** — Gewicht, Körperfett, Muskel- und Wasseranteil in der Übersicht
+  eintragen und als Linien verfolgen, ein Eintrag je Tag
+- **Einstellungen** — eigene Seite mit Geburtsdatum (Alter), Geschlecht und Gewicht sowie
+  FTP, Max-HF, Ruhe-HF und Schwellen-HF mit „gültig ab“-Datum; jede Einheit wird mit den
+  Werten ihres Tages berechnet
+- **Das ist neu** — Release Notes aller Versionen, eigene Seite, erreichbar über den Button
+  oben rechts; nach einem Update erscheint einmalig ein Hinweisfenster
 - **FTP-Realitätscheck** — vergleicht die FTP mit der besten 20-Minuten-Leistung
   der letzten 90 Tage
 
@@ -102,15 +105,15 @@ fehlgeschlagene Einheiten beim nächsten Sync erneut versucht.
   vermeidet das.
 
 `node scripts/intervals-check.mjs` prüft, in welchem Format und wie vollständig
-Intervals.icu die eigenen Einheiten liefert. Das Skript fragt den Key verdeckt
+Intervals.icu die eigenen Einheiten liefert. Das Skript braucht Node ab 22.18, fragt den Key verdeckt
 ab, speichert nichts und gibt keine persönlichen Daten aus.
 
 ## Wo die Daten liegen
 
-Einheiten und FIT-Dateien liegen in IndexedDB, Athletenwerte, API-Key und
+Einheiten, FIT-Dateien und Körperwerte liegen in IndexedDB, Athletenwerte, API-Key und
 Sync-Einstellungen im `localStorage`. App-Updates ändern daran nichts, solange
 Datenbankname, Speicherschlüssel und Adresse gleich bleiben;
-`tests/persistence.test.js` sichert das ab. Die App bittet den Browser um
+`tests/persistence.test.ts` sichert das ab. Die App bittet den Browser um
 dauerhaften Speicher, damit er bei Platzmangel nichts löscht.
 
 Der Speicher gehört zur Adresse: `localhost:5173`, `localhost:4173` und die
@@ -121,7 +124,7 @@ das Löschen der Website-Daten oder ein defektes Gerät hilft nur ein Backup.
 
 1. `npm version <x.y.z> --no-git-tag-version` setzt die Version. Die App liest sie
    aus der `package.json`.
-2. In `src/config/releaseNotes.js` oben einen Eintrag für dieselbe Version ergänzen.
+2. In `src/config/releaseNotes.ts` oben einen Eintrag für dieselbe Version ergänzen.
    Er erscheint unter „Das ist neu“ und im Hinweisfenster nach dem Update; die Tests
    schlagen fehl, wenn er fehlt.
 3. Nach `main` mergen und pushen. GitHub Actions testet, baut und veröffentlicht die
@@ -133,7 +136,7 @@ es nach einem weiteren Neustart der App.
 
 ## Technik
 
-- **Vite + React** — Frontend
+- **Vite + React + TypeScript** — Frontend; `npm run typecheck` prüft die Typen, `npm run build` ebenfalls
 - **fit-file-parser** — FIT-Parsing im Browser via ArrayBuffer
 - **Dexie** — IndexedDB-Wrapper für lokale Persistenz
 - **Recharts** — Charts
@@ -146,37 +149,40 @@ oder die Verbindung getestet wird.
 ```
 src/
   parsing/
-    fitParser.js       FIT-Datei -> Rohdaten (fit-file-parser v5)
-    normalize.js        Feld-Mapping, Zepp-Eigenheiten, Record-Zeitreihe
+    fitParser.ts       FIT-Datei -> Rohdaten (fit-file-parser v5)
+    normalize.ts        Feld-Mapping, Zepp-Eigenheiten, Record-Zeitreihe
   metrics/
-    power.js             NP, IF, TSS, VI, Power-Kurve, Power-Zonen
-    heartrate.js         TRIMP, hrTSS, HF-Zonen
-    efficiency.js        EF, aerobe Entkopplung
-    load.js               CTL/ATL/TSB (PMC), Belastungswarnung
-    ftp.js                FTP-Realitätscheck
-    brick.js              Koppeleinheiten erkennen
-    periods.js            Wochen- und Monatssummen
-    timeline.js           Zeitreihe für die Detailansicht
-    running.js            Pace, Kadenz-Korrektur
-    deriveSession.js     verknüpft Rohdaten + Athleten-Config zu allen Kennzahlen
+    power.ts             NP, IF, TSS, VI, Power-Kurve, Power-Zonen
+    heartrate.ts         TRIMP, hrTSS, HF-Zonen
+    efficiency.ts        EF, aerobe Entkopplung
+    load.ts               CTL/ATL/TSB (PMC), Belastungswarnung
+    ftp.ts                FTP-Realitätscheck
+    brick.ts              Koppeleinheiten erkennen
+    periods.ts            Wochen- und Monatssummen
+    timeline.ts           Zeitreihe für die Detailansicht
+    body.ts               Körperwerte: neuester Wert, Alter
+    running.ts            Pace, Kadenz-Korrektur
+    deriveSession.ts     verknüpft Rohdaten + Athleten-Config zu allen Kennzahlen
   sync/
-    intervals.js         Intervals.icu-API: Key, Verbindungstest, Liste, Download
-    syncSessions.js      Ablauf und Zustand des Abgleichs
-    useIntervalsSync.js  React-Anbindung, automatischer Start
+    intervals.ts         Intervals.icu-API: Key, Verbindungstest, Liste, Download
+    syncSessions.ts      Ablauf und Zustand des Abgleichs
+    useIntervalsSync.ts  React-Anbindung, automatischer Start
   store/
-    db.js                 Dexie-Schema, CRUD, Duplikat-Erkennung
-    fitImport.js          FIT-Datei importieren, nach Updates neu einlesen
-    persistence.js        dauerhaften Speicher anfordern
-    backup.js             Backup erstellen, prüfen, wiederherstellen
-    appVersion.js         App-Version, Hinweis nach einem Update
+    db.ts                 Dexie-Schema, CRUD, Duplikat-Erkennung
+    fitImport.ts          FIT-Datei importieren, nach Updates neu einlesen
+    persistence.ts        dauerhaften Speicher anfordern
+    backup.ts             Backup erstellen, prüfen, wiederherstellen
+    appVersion.ts         App-Version, Hinweis nach einem Update
   config/
-    athlete.js            FTP/HF-Konfiguration (localStorage)
-    releaseNotes.js       Release Notes je Version
+    athlete.ts            FTP/HF-Konfiguration (localStorage)
+    releaseNotes.ts       Release Notes je Version
   components/
-    Overview.jsx, PeriodOverview.jsx, Sessions.jsx, SessionDetail.jsx,
-    Cycling.jsx, FtpCheck.jsx, Running.jsx, Brick.jsx, Upload.jsx, Settings.jsx,
-    Backup.jsx, IntervalsSync.jsx, SyncStatus.jsx, ReleaseNotes.jsx, useFitUpload.js, ui.jsx
-  App.jsx
+    Overview.tsx, BodyTrends.tsx, PeriodOverview.tsx, Sessions.tsx, SessionDetail.tsx,
+    Cycling.tsx, FtpCheck.tsx, Running.tsx, Brick.tsx, Upload.tsx, Settings.tsx,
+    Backup.tsx, IntervalsSync.tsx, SyncStatus.tsx, ReleaseNotes.tsx, useFitUpload.ts, ui.tsx
+  types.ts                Datentypen der App
+  usePage.ts              Seiten „Einstellungen“ und „Das ist neu“ (Adresse mit #)
+  App.tsx
 tests/                   Automatische Tests (Vitest, künstliche Daten)
 ```
 

@@ -163,8 +163,8 @@ button {
   }
 }
 
-/* Hinweis nach einem Update: Text scrollt, Überschrift und Buttons bleiben sichtbar. */
-.update-dialog {
+/* Modales Fenster: Inhalt scrollt, Überschrift und Buttons bleiben sichtbar. */
+.dialog {
   width: min(520px, calc(100vw - 24px));
   max-height: min(680px, calc(100dvh - 24px));
   padding: 22px;
@@ -175,16 +175,16 @@ button {
   box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6);
 }
 
-.update-dialog[open] {
+.dialog[open] {
   display: flex;
   flex-direction: column;
 }
 
-.update-dialog::backdrop {
+.dialog::backdrop {
   background: rgba(8, 5, 16, 0.7);
 }
 
-.update-notes {
+.dialog-body {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;

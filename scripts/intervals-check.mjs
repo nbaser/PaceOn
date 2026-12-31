@@ -1,5 +1,6 @@
 // Spike S01: prüft mit dem eigenen Konto, was Intervals.icu tatsächlich liefert.
 //   node scripts/intervals-check.mjs [Tage]      Standard: 365
+// Braucht Node ab 22.18, weil es den TypeScript-Parser der App direkt lädt.
 // Nur lesend. Der API-Key wird verdeckt abgefragt und nicht gespeichert,
 // Aktivitätsdateien bleiben im Arbeitsspeicher. Die Ausgabe enthält bewusst
 // weder Datum, Namen, IDs noch Positionen und kann ins Issue kopiert werden.
@@ -8,7 +9,7 @@ import { createInterface } from 'node:readline/promises';
 import { Writable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
-import { parseFitBuffer } from '../src/parsing/fitParser.js';
+import { parseFitBuffer } from '../src/parsing/fitParser.ts';
 
 const BASE_URL = 'https://intervals.icu/api/v1';
 const DAY = 86400e3;
